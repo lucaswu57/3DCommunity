@@ -7,9 +7,9 @@ import {
   Images,
   Info,
   Layers,
+  LayoutGrid,
   MapPin,
   Moon,
-  Mountain,
   RotateCcw,
   Sun,
   Sunrise,
@@ -30,8 +30,19 @@ import {
 } from './three/CommunityScene';
 import { UnitSelection } from './three/ResidentialTower';
 import { FloorPlanDiagram } from './components/FloorPlanDiagram';
+import { PilotisZoneDiagram } from './components/PilotisZoneDiagram';
 
 const REFERENCE_ARCHIVES = [
+  {
+    title: '最新1F架空层总平功能区分析图（棋牌室已全改为会客厅）',
+    src: '/references/shentie-xifu-plot-a/pilotis/00-pilotis-master-layout.jpg',
+    note: '《熙府A地块架空层平面图最新.pdf》总平页：涵盖插花区、儿童玩乐天地、台球/乒乓球室、瑜伽健身、青年自习室、四点半学堂及全部升级后的会客厅。',
+  },
+  {
+    title: '深铁城服公示 · 1–8单元架空层设施对照表',
+    src: '/references/shentie-xifu-plot-a/07-pilotis-facilities-list.jpg',
+    note: '一至八单元预设设施清单（其中四、六、七单元原棋牌室均已按最新变更升级为会客厅）。',
+  },
   {
     title: 'A地块彩色园林与01–08户型总平图',
     src: '/references/shentie-xifu-plot-a/01-master-plan-landscape.jpg',
@@ -63,9 +74,15 @@ export const App: React.FC = () => {
   const [solarHour, setSolarHour] = useState<number>(15.5);
   const [season, setSeason] = useState<SeasonKey>('winter');
   const [showLabels, setShowLabels] = useState<boolean>(true);
+  const [showPilotisTags, setShowPilotisTags] = useState<boolean>(false);
   const [showColorMap, setShowColorMap] = useState<boolean>(false);
   const [balconyMode, setBalconyMode] = useState<boolean>(false);
   const [showGallery, setShowGallery] = useState<boolean>(false);
+  const [lightboxDoc, setLightboxDoc] = useState<{
+    src: string;
+    title: string;
+    note: string;
+  } | null>(null);
   const [activePresetId, setActivePresetId] = useState<string>('overview');
 
   const [unitSelection, setUnitSelection] = useState<UnitSelection | null>({
@@ -111,6 +128,14 @@ export const App: React.FC = () => {
     if (!preset) return;
     setBalconyMode(false);
     setActivePresetId(presetId);
+    if (presetId === 'pilotis-walk') {
+      setShowPilotisTags(true);
+      setUnitSelection((prev) => ({
+        unitId: prev?.unitId || 'unit-6',
+        floor: 1,
+        apartmentCode: prev?.apartmentCode || '03',
+      }));
+    }
     setCameraGoal((prev) => ({
       position: preset.position,
       target: preset.target,
@@ -126,15 +151,22 @@ export const App: React.FC = () => {
       if (tw) {
         setBalconyMode(false);
         setActivePresetId('');
-        const fy =
-          PODIUM_ELEVATION +
-          (sel.floor === 1 ? 3 : tw.pilotisHeight + (sel.floor - 1.5) * tw.floorHeight);
-        // Offset camera toward south/garden viewing angle
-        setCameraGoal((prev) => ({
-          position: [tw.position[0] - 42, Math.max(46, fy + 38), tw.position[1] + 108],
-          target: [tw.position[0], Math.max(18, fy * 0.65), tw.position[1]],
-          key: prev.key + 1,
-        }));
+        if (sel.floor === 1) {
+          // Low-angle garden view looking directly into this unit's 1F pilotis pan-clubhouse!
+          setCameraGoal((prev) => ({
+            position: [tw.position[0] + 18, PODIUM_ELEVATION + 12, tw.position[1] + 38],
+            target: [tw.position[0], PODIUM_ELEVATION + 2.6, tw.position[1]],
+            key: prev.key + 1,
+          }));
+        } else {
+          const fy =
+            PODIUM_ELEVATION + tw.pilotisHeight + (sel.floor - 1.5) * tw.floorHeight;
+          setCameraGoal((prev) => ({
+            position: [tw.position[0] - 42, Math.max(46, fy + 38), tw.position[1] + 108],
+            target: [tw.position[0], Math.max(18, fy * 0.65), tw.position[1]],
+            key: prev.key + 1,
+          }));
+        }
       }
     }
   };
@@ -155,12 +187,12 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
-      {/* Full-Viewport Interactive WebGL 3D Digital Twin */}
       <main className="canvas-stage" aria-label="深铁熙府 A 地块三维交互沙盘">
         <CommunityScene
           solarHour={solarHour}
           season={season}
           showLabels={showLabels}
+          showPilotisTags={showPilotisTags}
           showColorMap={showColorMap}
           balconyMode={balconyMode}
           unitSelection={unitSelection}
@@ -180,7 +212,7 @@ export const App: React.FC = () => {
           <div>
             <h1 className="brand-title">深铁熙府 A 地块 · 山海 TOD 数字孪生</h1>
             <p className="brand-meta">
-              南山赤湾 · 1栋1–8单元（32–35F / 首层全架空）· 总配售 <span className="mono-num">2080</span> 套
+              南山赤湾 · 1栋1–8单元（32–35F / 首层架空泛会所）· 总配售 <span className="mono-num">2080</span> 套
             </p>
           </div>
         </div>
@@ -193,7 +225,7 @@ export const App: React.FC = () => {
               className={`hud-pill ${activePresetId === p.id && !balconyMode ? 'hud-pill-active' : ''}`}
               onClick={() => flyToPreset(p.id)}
             >
-              <Camera size={13.5} strokeWidth={1.8} />
+              <Camera size={13} strokeWidth={1.8} />
               <span>{p.label}</span>
             </button>
           ))}
@@ -202,11 +234,26 @@ export const App: React.FC = () => {
         <div className="top-actions">
           <button
             type="button"
+            className={`hud-pill ${showPilotisTags ? 'hud-pill-active' : ''}`}
+            onClick={() => {
+              const next = !showPilotisTags;
+              setShowPilotisTags(next);
+              if (next && unitSelection) {
+                setUnitSelection({ ...unitSelection, floor: 1 });
+              }
+            }}
+            title="在三维场景中显示1–8单元首层架空层功能分布标签"
+          >
+            <LayoutGrid size={13.5} strokeWidth={1.8} />
+            <span>架空层分布</span>
+          </button>
+          <button
+            type="button"
             className={`hud-pill ${showColorMap ? 'hud-pill-active' : ''}`}
             onClick={() => setShowColorMap((v) => !v)}
             title="按总平图色彩映射 01–08 户型分布"
           >
-            <Layers size={14} strokeWidth={1.8} />
+            <Layers size={13.5} strokeWidth={1.8} />
             <span>户型色块</span>
           </button>
           <button
@@ -214,7 +261,7 @@ export const App: React.FC = () => {
             className={`hud-pill ${showLabels ? 'hud-pill-active' : ''}`}
             onClick={() => setShowLabels((v) => !v)}
           >
-            <MapPin size={14} strokeWidth={1.8} />
+            <MapPin size={13.5} strokeWidth={1.8} />
             <span>三维标签</span>
           </button>
           <button
@@ -222,13 +269,13 @@ export const App: React.FC = () => {
             className={`hud-pill ${showGallery ? 'hud-pill-active' : ''}`}
             onClick={() => setShowGallery((v) => !v)}
           >
-            <Images size={14} strokeWidth={1.8} />
-            <span>实拍与总平资料</span>
+            <Images size={13.5} strokeWidth={1.8} />
+            <span>资料与CAD图</span>
           </button>
         </div>
       </header>
 
-      {/* Balcony First-Person View Banner when active */}
+      {/* Balcony First-Person View Banner */}
       {balconyMode && selectedTower && unitSelection && (
         <div className="balcony-banner" role="status">
           <Eye size={16} strokeWidth={1.8} />
@@ -255,7 +302,7 @@ export const App: React.FC = () => {
         </div>
       )}
 
-      {/* Left Spatial Navigation Dock: 1-8 Units & Key TOD Landmarks */}
+      {/* Left Spatial Navigation Dock */}
       <aside className="hud-left-dock" aria-label="楼栋与配套导览">
         <section className="dock-section">
           <h2 className="dock-heading">
@@ -274,7 +321,12 @@ export const App: React.FC = () => {
                     handleSelectUnit(
                       {
                         unitId: tw.id,
-                        floor: unitSelection?.unitId === tw.id ? unitSelection.floor : Math.min(25, tw.totalFloors),
+                        floor:
+                          showPilotisTags
+                            ? 1
+                            : unitSelection?.unitId === tw.id
+                            ? unitSelection.floor
+                            : Math.min(25, tw.totalFloors),
                         apartmentCode: unitSelection?.unitId === tw.id ? unitSelection.apartmentCode : '03',
                       },
                       true
@@ -287,6 +339,20 @@ export const App: React.FC = () => {
               );
             })}
           </div>
+          <button
+            type="button"
+            className="pilotis-quick-tour-btn"
+            onClick={() =>
+              setLightboxDoc({
+                src: '/references/shentie-xifu-plot-a/pilotis/00-pilotis-master-layout.jpg',
+                title: '深铁熙府 A 地块 · 1F 架空层总平功能区分析图',
+                note: '最新更新说明：原总平图与各单元底图中的“棋牌室”已全部取消并统一调整为“会客厅”，其余插花区、儿童游乐天地、四点半学堂、青年自习区、健身瑜伽、台球及乒乓球区按最新平面执行。',
+              })
+            }
+          >
+            <LayoutGrid size={13.5} />
+            <span>查看1–8单元架空层总平图</span>
+          </button>
         </section>
 
         <section className="dock-section">
@@ -313,7 +379,7 @@ export const App: React.FC = () => {
         </section>
       </aside>
 
-      {/* Right Detail Inspector Drawer (Selected Tower/Floor/Apartment OR Selected Facility) */}
+      {/* Right Detail Inspector Drawer */}
       {(selectedTower && unitSelection) || selectedFacility ? (
         <aside className="hud-inspector" aria-label="三维选中对象详情">
           {selectedTower && unitSelection && (
@@ -323,7 +389,7 @@ export const App: React.FC = () => {
                   <h2 className="inspector-title">
                     {selectedTower.name} ·{' '}
                     {unitSelection.floor === 1
-                      ? '1层架空层'
+                      ? '1层架空层泛会所'
                       : `${unitSelection.floor}层 ${unitSelection.apartmentCode}户`}
                   </h2>
                   <p className="inspector-subtitle">{selectedTower.compassFacing}</p>
@@ -341,7 +407,7 @@ export const App: React.FC = () => {
                 </button>
               </div>
 
-              {/* Floor Selector Slider (1F 架空层 .. 32/34/35F) */}
+              {/* Floor Selector Slider */}
               <div className="floor-control-card">
                 <div className="floor-control-row">
                   <label htmlFor="floor-slider" className="floor-label">
@@ -349,7 +415,7 @@ export const App: React.FC = () => {
                   </label>
                   <span className="floor-readout mono-num">
                     {unitSelection.floor === 1
-                      ? '1F 架空层'
+                      ? `1F 架空层 (${selectedTower.cadCode})`
                       : `${unitSelection.floor}F · 标高 +${(
                           PODIUM_ELEVATION +
                           selectedTower.pilotisHeight +
@@ -384,10 +450,13 @@ export const App: React.FC = () => {
                       type="button"
                       className={`mini-chip ${unitSelection.floor === q.f ? 'mini-chip-active' : ''}`}
                       onClick={() =>
-                        setUnitSelection({
-                          ...unitSelection,
-                          floor: q.f,
-                        })
+                        handleSelectUnit(
+                          {
+                            ...unitSelection,
+                            floor: q.f,
+                          },
+                          q.f === 1
+                        )
                       }
                     >
                       {q.label}
@@ -397,22 +466,41 @@ export const App: React.FC = () => {
               </div>
 
               {unitSelection.floor === 1 ? (
-                /* 1F 架空层泛会所详情视图 */
+                /* 1F 最新架空层泛会所详情 + 交互分区图 + 高清CAD图纸按钮 */
                 <div className="pilotis-detail-card">
                   <h3 className="section-subhead">{selectedTower.pilotisTheme}</h3>
-                  <p className="body-copy">
-                    深铁熙府 A 地块住宅首层全部采用约 <span className="mono-num">4.8m</span>{' '}
-                    挑高架空设计，建于 <span className="mono-num">+5.2m</span> TOD 生态盖板之上，实现风雨无阻的全龄邻里互动第二客厅。
-                  </p>
+
+                  <div className="pilotis-tag-row">
+                    {selectedTower.pilotisSummaryTags.map((tag, ti) => (
+                      <span
+                        key={ti}
+                        className={`pilotis-tag-pill ${
+                          tag.includes('原棋牌') ? 'pilotis-tag-pill-upgraded' : ''
+                        }`}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+
+                  <PilotisZoneDiagram
+                    tower={selectedTower}
+                    onOpenBlueprint={(src, title, note) =>
+                      setLightboxDoc({ src, title, note })
+                    }
+                  />
+
                   <ul className="feature-list">
                     {selectedTower.pilotisFacilities.map((item, idx) => (
                       <li key={idx}>{item}</li>
                     ))}
                     {selectedTower.propertyNote && <li>{selectedTower.propertyNote}</li>}
                   </ul>
+
                   <button
                     type="button"
                     className="primary-action-btn"
+                    style={{ marginTop: '10px' }}
                     onClick={() =>
                       setUnitSelection({
                         ...unitSelection,
@@ -449,7 +537,6 @@ export const App: React.FC = () => {
                         <span>{apt.roomsLabel}</span>
                       </div>
 
-                      {/* Balcony First-Person Vista Action */}
                       <button
                         type="button"
                         className={`primary-action-btn ${balconyMode ? 'primary-action-active' : ''}`}
@@ -469,7 +556,6 @@ export const App: React.FC = () => {
                         </span>
                       </button>
 
-                      {/* Interactive Butterfly Key Plan + Room Layout SVG */}
                       <FloorPlanDiagram
                         tower={selectedTower}
                         selectedCode={unitSelection.apartmentCode}
@@ -495,8 +581,36 @@ export const App: React.FC = () => {
                       </div>
 
                       <div className="detail-group">
-                        <h3 className="section-subhead">本单元首层架空配套</h3>
-                        <p className="body-copy">{selectedTower.pilotisTheme}</p>
+                        <h3 className="section-subhead">本单元 1F 架空层最新配置</h3>
+                        <div className="pilotis-tag-row">
+                          {selectedTower.pilotisSummaryTags.map((tag, ti) => (
+                            <span
+                              key={ti}
+                              className={`pilotis-tag-pill ${
+                                tag.includes('原棋牌') ? 'pilotis-tag-pill-upgraded' : ''
+                              }`}
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          className="secondary-blueprint-btn"
+                          style={{ marginTop: '6px' }}
+                          onClick={() =>
+                            handleSelectUnit(
+                              {
+                                ...unitSelection,
+                                floor: 1,
+                              },
+                              true
+                            )
+                          }
+                        >
+                          <LayoutGrid size={13.5} />
+                          <span>进入本单元 1F 架空层查看功能分区与 CAD 图</span>
+                        </button>
                       </div>
                     </>
                   );
@@ -547,7 +661,7 @@ export const App: React.FC = () => {
       ) : (
         <div className="hud-hint-chip">
           <Info size={14} />
-          <span>点击三维场景中的任意楼栋楼层、户号翼楼或配套建筑可查看深度详情</span>
+          <span>点击三维场景中的任意楼栋楼层、首层架空层或配套建筑可查看深度详情</span>
         </div>
       )}
 
@@ -586,7 +700,7 @@ export const App: React.FC = () => {
           />
           <span className="solar-telemetry mono-num">
             {solar.isNight
-              ? '夜景亮化开启（竖向暖金灯带）'
+              ? 'HDR 夜景亮化开启（竖向暖金灯带）'
               : `太阳高度角 ${solar.altitudeDeg}° · 方位 ${solar.azimuthDeg}°`}
           </span>
         </div>
@@ -619,19 +733,19 @@ export const App: React.FC = () => {
         </div>
       </footer>
 
-      {/* Reference Images Archive Modal / Drawer */}
+      {/* Reference Images & Unit CAD Blueprints Archive Modal */}
       {showGallery && (
         <div className="gallery-backdrop" onClick={() => setShowGallery(false)}>
           <section
             className="gallery-panel"
-            aria-label="深铁熙府 A 地块规划与实景参考资料库"
+            aria-label="深铁熙府 A 地块规划、实景与架空层CAD资料库"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="inspector-header">
               <div>
-                <h2 className="inspector-title">深铁熙府 A 地块 · 规划图与实拍对照资料库</h2>
+                <h2 className="inspector-title">深铁熙府 A 地块 · 规划图、实拍与最新架空层 CAD 资料库</h2>
                 <p className="inspector-subtitle">
-                  已归档至项目子目录 references/shentie-xifu-plot-a，用于三维建筑与周边山海建模校准
+                  已归档至 references/shentie-xifu-plot-a（含 1–8 单元最新架空层详图，原棋牌室已全部变更为会客厅）
                 </p>
               </div>
               <button
@@ -646,7 +760,11 @@ export const App: React.FC = () => {
 
             <div className="gallery-grid">
               {REFERENCE_ARCHIVES.map((item, idx) => (
-                <figure key={idx} className="gallery-card">
+                <figure
+                  key={idx}
+                  className="gallery-card gallery-card-clickable"
+                  onClick={() => setLightboxDoc(item)}
+                >
                   <img src={item.src} alt={item.title} loading="lazy" className="gallery-img" />
                   <figcaption className="gallery-caption">
                     <strong>{item.title}</strong>
@@ -654,6 +772,58 @@ export const App: React.FC = () => {
                   </figcaption>
                 </figure>
               ))}
+            </div>
+
+            <h3 className="section-subhead" style={{ marginTop: '18px' }}>
+              分单元 1F 架空层高清 CAD 平面详图（点击放大查阅）
+            </h3>
+            <div className="cad-unit-strip">
+              {TOWER_UNITS.map((tw) => (
+                <button
+                  key={tw.id}
+                  type="button"
+                  className="cad-unit-card"
+                  onClick={() =>
+                    setLightboxDoc({
+                      src: tw.pilotisBlueprintImg,
+                      title: `${tw.name}（${tw.cadCode}）首层架空层 CAD 平面图`,
+                      note: `${tw.pilotisTheme}（注：原图纸中所有“棋牌室/棋牌区”均已按最新变更升级为“会客厅”）。`,
+                    })
+                  }
+                >
+                  <span className="cad-unit-title">{tw.name} ({tw.cadCode})</span>
+                  <span className="cad-unit-tags">{tw.pilotisSummaryTags.join(' · ')}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* High-Res Blueprint / Photo Lightbox */}
+      {lightboxDoc && (
+        <div className="gallery-backdrop" onClick={() => setLightboxDoc(null)}>
+          <section
+            className="lightbox-panel"
+            aria-label={lightboxDoc.title}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="inspector-header">
+              <div>
+                <h2 className="inspector-title">{lightboxDoc.title}</h2>
+                <p className="inspector-subtitle">{lightboxDoc.note}</p>
+              </div>
+              <button
+                type="button"
+                className="icon-close-btn"
+                aria-label="关闭大图预览"
+                onClick={() => setLightboxDoc(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="lightbox-img-box">
+              <img src={lightboxDoc.src} alt={lightboxDoc.title} className="lightbox-img" />
             </div>
           </section>
         </div>

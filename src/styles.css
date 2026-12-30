@@ -40,7 +40,6 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
-/* Custom themed scrollbars */
 *::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -96,7 +95,7 @@ input:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   padding: 9px 14px;
   background: var(--surface-panel);
   backdrop-filter: blur(14px);
@@ -108,13 +107,13 @@ input:focus-visible {
 .brand-block {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-width: 0;
 }
 
 .brand-icon {
-  width: 36px;
-  height: 36px;
+  width: 35px;
+  height: 35px;
   border-radius: 10px;
   display: grid;
   place-items: center;
@@ -126,7 +125,7 @@ input:focus-visible {
 
 .brand-title {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: 0.98rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text-primary);
@@ -135,7 +134,7 @@ input:focus-visible {
 
 .brand-meta {
   margin: 2px 0 0;
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -144,7 +143,7 @@ input:focus-visible {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: nowrap;
   flex-shrink: 0;
 }
@@ -153,16 +152,16 @@ input:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(24, 36, 50, 0.72);
   color: var(--text-secondary);
-  font-size: 0.77rem;
+  font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out, transform 160ms ease-out;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out;
 }
 
 .hud-pill:hover {
@@ -211,6 +210,7 @@ input:focus-visible {
   font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 /* ================= Left Navigation Dock ================= */
@@ -287,6 +287,31 @@ input:focus-visible {
   color: var(--accent-champagne);
 }
 
+.pilotis-quick-tour-btn,
+.secondary-blueprint-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 9px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(223, 185, 122, 0.36);
+  background: rgba(223, 185, 122, 0.11);
+  color: #fbe3ba;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.pilotis-quick-tour-btn:hover,
+.secondary-blueprint-btn:hover {
+  background: rgba(223, 185, 122, 0.22);
+  border-color: var(--border-strong);
+}
+
 .poi-list {
   display: flex;
   flex-direction: column;
@@ -336,7 +361,7 @@ input:focus-visible {
   top: 80px;
   right: 16px;
   bottom: 80px;
-  width: 394px;
+  width: 396px;
   z-index: 46;
   background: var(--surface-panel);
   backdrop-filter: blur(16px);
@@ -350,7 +375,7 @@ input:focus-visible {
   padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 12px;
 }
 
 .inspector-header {
@@ -362,7 +387,7 @@ input:focus-visible {
 
 .inspector-title {
   margin: 0;
-  font-size: 1.04rem;
+  font-size: 1.03rem;
   font-weight: 700;
   color: var(--text-primary);
   line-height: 1.35;
@@ -370,7 +395,7 @@ input:focus-visible {
 
 .inspector-subtitle {
   margin: 3px 0 0;
-  font-size: 0.78rem;
+  font-size: 0.77rem;
   color: var(--accent-champagne);
 }
 
@@ -473,7 +498,7 @@ input:focus-visible {
 }
 
 .metric-val {
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -487,7 +512,7 @@ input:focus-visible {
   background: rgba(70, 184, 156, 0.14);
   border: 1px solid rgba(70, 184, 156, 0.42);
   color: #b7f2e2;
-  font-size: 0.82rem;
+  font-size: 0.81rem;
   font-weight: 600;
 }
 
@@ -502,10 +527,10 @@ input:focus-visible {
   border: 1px solid var(--border-strong);
   background: var(--accent-champagne);
   color: #101821;
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
-  transition: filter 150ms ease-out, transform 150ms ease-out;
+  transition: filter 150ms ease-out;
 }
 
 .primary-action-btn:hover {
@@ -516,6 +541,100 @@ input:focus-visible {
   background: #46b89c;
   border-color: #7ee3ca;
   color: #071915;
+}
+
+/* ================= Pilotis Functional Zone Badges & SVG ================= */
+.pilotis-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 7px 0 9px;
+}
+
+.pilotis-tag-pill {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: var(--text-primary);
+  font-size: 0.73rem;
+  font-weight: 500;
+}
+
+.pilotis-tag-pill-upgraded {
+  background: rgba(78, 139, 196, 0.22);
+  border-color: rgba(114, 178, 238, 0.55);
+  color: #d4ecff;
+}
+
+.pilotis-diagram-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.upgrade-notice-box {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(70, 184, 156, 0.14);
+  border: 1px solid rgba(70, 184, 156, 0.42);
+  color: #c2f5e7;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.pilotis-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.active-zone-readout {
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(13, 21, 30, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.77rem;
+}
+
+.active-zone-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-primary);
+}
+
+.pilotis-3d-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(12, 20, 30, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #f4f1ea;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.pilotis-3d-chip-upgraded {
+  border-color: rgba(114, 182, 245, 0.68);
+  color: #dbf0ff;
+}
+
+.pilotis-3d-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
 }
 
 /* ================= Floorplan SVG Box ================= */
@@ -564,30 +683,30 @@ input:focus-visible {
 
 .section-subhead {
   margin: 4px 0 6px;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   color: var(--accent-champagne);
 }
 
 .body-copy {
   margin: 0 0 5px;
-  font-size: 0.81rem;
-  line-height: 1.58;
+  font-size: 0.8rem;
+  line-height: 1.56;
   color: var(--text-primary);
 }
 
 .muted-copy {
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.77rem;
 }
 
 .feature-list {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
   padding-left: 17px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.79rem;
+  font-size: 0.78rem;
   line-height: 1.5;
   color: var(--text-secondary);
 }
@@ -728,21 +847,22 @@ input:focus-visible {
   pointer-events: none;
 }
 
-/* ================= Reference Gallery Modal ================= */
+/* ================= Reference Gallery & CAD Lightbox ================= */
 .gallery-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 90;
-  background: rgba(6, 11, 17, 0.76);
+  z-index: 95;
+  background: rgba(6, 11, 17, 0.82);
   backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: 22px;
 }
 
-.gallery-panel {
-  width: min(1040px, 94vw);
-  max-height: 86vh;
+.gallery-panel,
+.lightbox-panel {
+  width: min(1100px, 95vw);
+  max-height: 88vh;
   overflow-y: auto;
   padding: 20px;
   border-radius: 16px;
@@ -753,7 +873,7 @@ input:focus-visible {
 
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 14px;
   margin-top: 14px;
 }
@@ -766,9 +886,18 @@ input:focus-visible {
   background: #162333;
 }
 
+.gallery-card-clickable {
+  cursor: pointer;
+  transition: border-color 150ms ease-out, transform 150ms ease-out;
+}
+.gallery-card-clickable:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
 .gallery-img {
   width: 100%;
-  height: 190px;
+  height: 185px;
   object-fit: cover;
   display: block;
 }
@@ -779,20 +908,73 @@ input:focus-visible {
 
 .gallery-caption strong {
   display: block;
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   color: var(--text-primary);
   margin-bottom: 4px;
 }
 
 .gallery-caption p {
   margin: 0;
-  font-size: 0.76rem;
-  line-height: 1.5;
+  font-size: 0.75rem;
+  line-height: 1.48;
   color: var(--text-secondary);
 }
 
+.cad-unit-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 9px;
+  margin-top: 8px;
+}
+
+.cad-unit-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(223, 185, 122, 0.28);
+  background: rgba(22, 35, 51, 0.85);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cad-unit-card:hover {
+  border-color: var(--border-strong);
+  background: rgba(32, 49, 70, 0.95);
+}
+
+.cad-unit-title {
+  font-size: 0.81rem;
+  font-weight: 700;
+  color: var(--accent-champagne);
+}
+
+.cad-unit-tags {
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.lightbox-img-box {
+  margin-top: 14px;
+  border-radius: 12px;
+  overflow: auto;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  max-height: 74vh;
+}
+
+.lightbox-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 /* ================= Responsive Mobile Adaptation ================= */
-@media (max-width: 1220px) {
+@media (max-width: 1320px) {
   .brand-meta {
     display: none;
   }
@@ -817,7 +999,7 @@ input:focus-visible {
     right: 12px;
     bottom: 76px;
     width: auto;
-    max-height: 46vh;
+    max-height: 48vh;
   }
   .hud-bottom-bar {
     left: 12px;

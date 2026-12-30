@@ -6,29 +6,57 @@ export interface ApartmentSpec {
   roomsLabel: string;
   accessible?: boolean;
   orientation: string;
-  azimuthDeg: number; // Outward viewing compass bearing (0=N, 90=E, 180=S, 270=W)
+  azimuthDeg: number;
   wingSide: 'west' | 'east';
-  localOffset: [number, number]; // [localX, localZ] from tower center in meters
-  localViewNormal: [number, number]; // [nx, nz] outward normal in local tower space
-  colorTag: string; // Matches Image 01 masterplan color coding
+  localOffset: [number, number];
+  localViewNormal: [number, number];
+  colorTag: string;
   highlights: string[];
   landscapeView: string;
   estTotalPriceWan: string;
 }
 
+export type PilotisZoneType =
+  | 'lounge'      // 休闲会客厅 / 会客厅（含原棋牌室升级）
+  | 'kids'        // 儿童游乐天地 / 儿童活动区
+  | 'floral'      // 插花区（花房）
+  | 'fitness'     // 综合健身区 / 专属健身区 + 瑜伽室
+  | 'school430'   // 四点半学堂
+  | 'study'       // 青年自习区
+  | 'billiards'   // 台球区
+  | 'pingpong'    // 乒乓球区
+  | 'open'        // 开放式休闲区
+  | 'service';    // 信报箱 / 快递柜 / 外卖柜 / 新增大堂
+
+export interface PilotisZoneSpec {
+  id: string;
+  name: string;
+  zoneType: PilotisZoneType;
+  color: string;
+  localPos: [number, number]; // [localX, localZ] inside 1F pilotis
+  size: [number, number]; // [width, depth] in meters
+  upgradedFromChess?: boolean; // True where former 棋牌室 was converted to 会客厅
+  details: string;
+}
+
 export interface TowerUnitSpec {
   id: string;
   unitNumber: number; // 1..8
+  cadCode: string; // 1A..1H from CAD PDF
   name: string;
   shortLabel: string;
   totalFloors: number; // 34 for 1,2; 32 for 3; 35 for 4..8
-  pilotisHeight: number; // 1F 架空层 height (m)
-  floorHeight: number; // Standard floor height (m)
-  position: [number, number]; // [x, z] on podium (meters)
-  rotationY: number; // radians in Three.js
+  pilotisHeight: number;
+  floorHeight: number;
+  position: [number, number];
+  rotationY: number;
   compassFacing: string;
+  lobbySide: 'north' | 'south' | 'east'; // Direction of protruding 新增大堂 from CAD
   pilotisTheme: string;
+  pilotisSummaryTags: string[];
   pilotisFacilities: string[];
+  pilotisZones: PilotisZoneSpec[];
+  pilotisBlueprintImg: string;
   propertyNote?: string;
   sunlightScore: string;
   noiseNote: string;
@@ -41,16 +69,15 @@ export interface FacilityPOI {
   name: string;
   category: 'tod' | 'landscape' | 'education' | 'civic' | 'surroundings';
   categoryLabel: string;
-  position: [number, number, number]; // [x, y, z]
+  position: [number, number, number];
   cameraOffset: [number, number, number];
   summary: string;
   metrics: { label: string; value: string }[];
   details: string[];
 }
 
-export const PODIUM_ELEVATION = 5.2; // TOD 盖板抬升标高 (m)
+export const PODIUM_ELEVATION = 5.2;
 
-// Parcel boundary polygon derived directly from 02-unit-footprints-orientation.jpg (meters)
 export const PARCEL_POLYGON: [number, number][] = [
   [-168.0, -15.6],
   [-142.4, -46.0],
@@ -86,8 +113,6 @@ export const PARCEL_POLYGON: [number, number][] = [
   [-160.4, 2.4],
 ];
 
-// Local offsets of the 8 apartments inside each butterfly twin-wing tower (width ~33m, depth ~29m)
-// Local -Z is back (North/NW), Local +Z is front (South/SE), Local -X is West wing, Local +X is East wing
 const BASE_LOCAL_LAYOUT: Record<
   ApartmentCode,
   { wingSide: 'west' | 'east'; offset: [number, number]; normal: [number, number] }
@@ -103,16 +128,30 @@ const BASE_LOCAL_LAYOUT: Record<
 };
 
 function compassFromNormal(nx: number, nz: number, rotY: number): { deg: number; label: string } {
-  // Rotate local vector by rotY around Y axis:
-  // x' = x*cos(rotY) + z*sin(rotY), z' = -x*sin(rotY) + z*cos(rotY)
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
   const wx = nx * cos + nz * sin;
   const wz = -nx * sin + nz * cos;
-  // Bearing: North (-Z) = 0, East (+X) = 90, South (+Z) = 180, West (-X) = 270
   let deg = (Math.atan2(wx, -wz) * 180) / Math.PI;
   if (deg < 0) deg += 360;
-  const dirs = ['正北', '东北偏北', '东北', '东北偏东', '正东', '东南偏东', '东南', '东南偏南', '正南', '西南偏南', '西南', '西南偏西', '正西', '西北偏西', '西北', '西北偏北'];
+  const dirs = [
+    '正北',
+    '东北偏北',
+    '东北',
+    '东北偏东',
+    '正东',
+    '东南偏东',
+    '东南',
+    '东南偏南',
+    '正南',
+    '西南偏南',
+    '西南',
+    '西南偏西',
+    '正西',
+    '西北偏西',
+    '西北',
+    '西北偏北',
+  ];
   const idx = Math.round(deg / 22.5) % 16;
   return { deg: Math.round(deg), label: dirs[idx] };
 }
@@ -135,7 +174,6 @@ function buildApartmentsForUnit(
     let colorTag = '#d79b4b';
 
     if (isSouthEastGroup) {
-      // Units 1, 2, 3 (matching Image 01: 01/08 grey-taupe, 02/07 crimson, 03/04/05/06 navy)
       if (code === '03' || code === '06') {
         areaSqm = 90;
         colorTag = '#3b4e87';
@@ -150,7 +188,6 @@ function buildApartmentsForUnit(
         colorTag = '#7d786f';
       }
     } else if (unitNum >= 4 && unitNum <= 7) {
-      // Units 4, 5, 6, 7 (matching Image 01: 01/08 warm gold, 02/07 plum, 03-06 amber; 7单元 05/06 cyan accessible)
       if (unitNum === 7 && (code === '05' || code === '06')) {
         areaSqm = 70;
         accessible = true;
@@ -166,7 +203,6 @@ function buildApartmentsForUnit(
         colorTag = '#d28e54';
       }
     } else {
-      // Unit 8 (matching Image 01: 01/08 gold, 02/07 coral, 03/04/05 cyan accessible, 06 warm brown 90m2)
       if (code === '03' || code === '04' || code === '05') {
         areaSqm = 70;
         accessible = true;
@@ -240,6 +276,7 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
   {
     id: 'unit-1',
     unitNumber: 1,
+    cadCode: '1A',
     name: '1栋1单元',
     shortLabel: '1单元 · 34F',
     totalFloors: 34,
@@ -247,11 +284,58 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
     floorHeight: 3.0,
     position: [-1.4, 76.2],
     rotationY: 0.323,
-    compassFacing: '南偏东 18°（背园面海·近主入口提升大堂）',
-    pilotisTheme: '首层架空层 · 归家礼序迎宾厅 & 邻里微书吧',
-    pilotisFacilities: ['酒店式精装单元入户大堂', '慢调阅读书吧与共享会客卡座', '风雨连廊无雨归家接驳口'],
+    lobbySide: 'north',
+    compassFacing: '南偏东 18°（背园面海·近南主入口公共提升大堂）',
+    pilotisTheme: '一单元架空层 · 插花区 / 儿童游乐天地 / 开放式休闲区 / 休闲会客厅',
+    pilotisSummaryTags: ['插花区', '儿童游乐天地', '开放式休闲区', '休闲会客厅'],
+    pilotisBlueprintImg: '/references/shentie-xifu-plot-a/pilotis/01-unit-1-pilotis.jpg',
+    pilotisFacilities: [
+      '插花区（东北翼花房）：配置 8 人花艺长桌、操作水吧台与园艺展示架',
+      '儿童游乐天地（西北翼）：含摇摇马、超级积木桌、儿童攀岩墙与海洋泡泡池',
+      '开放式休闲区（东侧通廊）：衔接户外园林景观，集中配置智能快递柜与信报箱',
+      '休闲会客厅（东南翼）：配置弧形围合沙发组、双四人圆桌洽谈区及独立卫生间',
+      '北侧新增大堂：酒店式精装归家门厅，设 2 部客梯 + 1 部消防兼无障碍担架梯',
+    ],
+    pilotisZones: [
+      {
+        id: 'u1-kids',
+        name: '儿童游乐天地',
+        zoneType: 'kids',
+        color: '#e5b84b',
+        localPos: [-9.2, -7.8],
+        size: [8.4, 7.6],
+        details: '配置摇摇马、超级积木、攀岩墙与泡泡池，紧邻北侧新增大堂',
+      },
+      {
+        id: 'u1-floral',
+        name: '插花区（花房）',
+        zoneType: 'floral',
+        color: '#6ca85e',
+        localPos: [9.2, -7.8],
+        size: [8.4, 7.6],
+        details: '东北翼阳光花艺坊，配 8 座插花长桌与操作台',
+      },
+      {
+        id: 'u1-open',
+        name: '开放式休闲区',
+        zoneType: 'open',
+        color: '#5fa89c',
+        localPos: [10.2, 0.4],
+        size: [7.6, 6.4],
+        details: '半户外景观休闲廊，配快递柜与集中信报箱',
+      },
+      {
+        id: 'u1-lounge',
+        name: '休闲会客厅',
+        zoneType: 'lounge',
+        color: '#5b7aa6',
+        localPos: [8.6, 8.4],
+        size: [9.2, 8.2],
+        details: '东南翼精装会客厅，含弧形主沙发区、双洽谈圆桌及独立卫生间',
+      },
+    ],
     sunlightScore: '全天采光极佳（南向无高层遮挡，冬至日满窗日照 > 6h）',
-    noiseNote: '南临赤湾路，低楼层受市政道路轻微车流影响，配双层中空隔音Low-E玻璃；中高区视野豁然开朗',
+    noiseNote: '南临赤湾路，低楼层配双层中空隔音Low-E玻璃；中高区视野豁然开朗',
     viewSummary: '北看百米中央水景大草坪，南向中高区直眺左炮台东站与赤湾港海景',
     apartments: buildApartmentsForUnit(1, 0.323, {
       '01': '正对A地块中央水景与阳光大草坪，静谧内园核心景观',
@@ -263,6 +347,7 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
   {
     id: 'unit-2',
     unitNumber: 2,
+    cadCode: '1B',
     name: '1栋2单元',
     shortLabel: '2单元 · 34F',
     totalFloors: 34,
@@ -270,11 +355,58 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
     floorHeight: 3.0,
     position: [35.4, 31.7],
     rotationY: 0.384,
+    lobbySide: 'north',
     compassFacing: '南偏东 22°（园林腹地·揽中心草坪与海景）',
-    pilotisTheme: '首层架空层 · 童梦星球亲子游乐馆',
-    pilotisFacilities: ['防磕碰软包低龄儿童探索区', '家长看护伴读休闲长椅', '直通户外儿童戏水与草坪花园'],
+    pilotisTheme: '二单元架空层 · 儿童活动区 / 休闲会客厅 / 综合健身区 / 四点半学堂',
+    pilotisSummaryTags: ['儿童活动区', '休闲会客厅', '综合健身区+瑜伽', '四点半学堂'],
+    pilotisBlueprintImg: '/references/shentie-xifu-plot-a/pilotis/02-unit-2-pilotis.jpg',
+    pilotisFacilities: [
+      '休闲会客厅（西北翼）：弧形沙发会客卡座、独立茶水间与储藏间',
+      '青年自习室 & 儿童活动区（东北翼及户外衔接带）：独立静音研习席与亲子互动空间',
+      '综合健身区 & 瑜伽室（东南翼约 91㎡）：含独立瑜伽室、男女更衣室及无障碍卫生间',
+      '四点半学堂（西南翼）：含独立小课堂、多组课后阅读方桌、储物间与儿童卫生间',
+      '便民配套：西侧通廊集中配置外卖柜、智能快递柜，北向设精装新增大堂',
+    ],
+    pilotisZones: [
+      {
+        id: 'u2-lounge',
+        name: '休闲会客厅',
+        zoneType: 'lounge',
+        color: '#5b7aa6',
+        localPos: [-9.4, -7.2],
+        size: [8.2, 8.2],
+        details: '西北翼会客厅，配弧形沙发卡座与独立茶水间',
+      },
+      {
+        id: 'u2-kids-study',
+        name: '儿童活动 & 自习区',
+        zoneType: 'kids',
+        color: '#8f6cb8',
+        localPos: [9.4, -7.2],
+        size: [8.2, 8.2],
+        details: '东北翼静音自习研习席及林荫儿童活动衔接区',
+      },
+      {
+        id: 'u2-school',
+        name: '四点半学堂',
+        zoneType: 'school430',
+        color: '#469e74',
+        localPos: [-8.6, 8.2],
+        size: [9.0, 8.4],
+        details: '西南翼四点半学堂，含独立小课堂、分组阅读桌与专用卫生间',
+      },
+      {
+        id: 'u2-fitness',
+        name: '综合健身区(含瑜伽)',
+        zoneType: 'fitness',
+        color: '#cc645a',
+        localPos: [8.8, 7.6],
+        size: [9.0, 9.2],
+        details: '东南翼约 91㎡ 康体健身与独立瑜伽室，配双更衣室',
+      },
+    ],
     sunlightScore: '东南向开阔（东侧为3层幼儿园，中低层即享充沛晨光）',
-    noiseNote: '深入地块内侧，远离主干道车流，东南侧紧邻幼儿园（工作日白天有校园活力声，夜间极静）',
+    noiseNote: '深入地块内侧，远离主干道车流，东南侧紧邻幼儿园，夜间极静',
     viewSummary: '西揽中央阳光大草坪与中心廊架，东南越过幼儿园屋顶花园远眺海湾',
     apartments: buildApartmentsForUnit(2, 0.384, {
       '02': '正看中心花园弧形提升廊架与大草坪，下楼即达核心景观带',
@@ -285,6 +417,7 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
   {
     id: 'unit-3',
     unitNumber: 3,
+    cadCode: '1C',
     name: '1栋3单元',
     shortLabel: '3单元 · 32F',
     totalFloors: 32,
@@ -292,11 +425,48 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
     floorHeight: 3.0,
     position: [70.1, -14.2],
     rotationY: 0.358,
+    lobbySide: 'north',
     compassFacing: '南偏东 20°（东侧全明·俯瞰学校绿茵运动场）',
-    pilotisTheme: '首层架空层 · 活力律动轻健身舱',
-    pilotisFacilities: ['有氧拉伸与乒乓/体能互动区', '环区慢跑道能量补给驿站', '直望东入口叠水景观广场'],
+    pilotisTheme: '三单元架空层 · 台球区 / 休闲会客厅 / 开放休闲区',
+    pilotisSummaryTags: ['台球区', '休闲会客厅', '开放休闲区'],
+    pilotisBlueprintImg: '/references/shentie-xifu-plot-a/pilotis/03-unit-3-pilotis.jpg',
+    pilotisFacilities: [
+      '台球区（西北翼台球室）：配置标准台球桌、专业球杆架与观球休闲卡座',
+      '休闲会客厅（西南翼）：配置大型围合弧形沙发厅、双圆桌洽谈茶座、独立茶水间与卫生间',
+      '开放休闲区（东侧架空景观廊）：通透无门禁邻里休闲带，直望东侧绿茵场与园林',
+      '便民服务：西侧归家动线配智能快递柜与外卖柜',
+    ],
+    pilotisZones: [
+      {
+        id: 'u3-billiards',
+        name: '台球区',
+        zoneType: 'billiards',
+        color: '#9e7752',
+        localPos: [-9.2, -7.4],
+        size: [8.4, 8.2],
+        details: '西北翼室内台球室，配标准中式台球桌、球杆架与观赛座',
+      },
+      {
+        id: 'u3-lounge',
+        name: '休闲会客厅',
+        zoneType: 'lounge',
+        color: '#5b7aa6',
+        localPos: [-8.6, 8.2],
+        size: [9.4, 8.2],
+        details: '西南翼大型邻里会客厅，含茶水间、双圆桌茶座、弧形沙发厅及卫生间',
+      },
+      {
+        id: 'u3-open',
+        name: '开放休闲区',
+        zoneType: 'open',
+        color: '#5fa89c',
+        localPos: [9.4, 1.0],
+        size: [8.2, 14.0],
+        details: '东翼南北贯通开放式邻里休闲活动区，清风穿堂',
+      },
+    ],
     sunlightScore: '东向与南向极佳（东侧紧邻C地块学校操场，百米级永久无高层遮挡）',
-    noiseNote: '东临规划支路与学校操场，白天课间有运动声响，晚间及周末安静开阔',
+    noiseNote: '东临规划支路与学校操场，晚间及周末安静开阔',
     viewSummary: '全盘32层舒居高度，东向永久无遮挡俯瞰绿茵足球场，北赏东入口叠水广场',
     apartments: buildApartmentsForUnit(3, 0.358, {
       '06': '东南向永久开阔视野，近看学校标准绿茵场，远看D地块与海湾天际线',
@@ -307,6 +477,7 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
   {
     id: 'unit-4',
     unitNumber: 4,
+    cadCode: '1D',
     name: '1栋4单元',
     shortLabel: '4单元 · 35F',
     totalFloors: 35,
@@ -314,9 +485,56 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
     floorHeight: 3.0,
     position: [91.9, -86.8],
     rotationY: 0.62,
+    lobbySide: 'south',
     compassFacing: '东南向 144°（北依赤湾山·南瞰叠水与校园海景）',
-    pilotisTheme: '首层架空层 · 山林氧吧茶叙空间',
-    pilotisFacilities: ['森系木质邻里品茗棋弈区', '登山归家休憩雅座', '衔接东北角环山漫步道'],
+    pilotisTheme: '四单元架空层 · 四点半学堂 / 休闲会客厅 / 专属健身区+瑜伽室 / 会客厅',
+    pilotisSummaryTags: ['四点半学堂', '休闲会客厅', '专属健身+瑜伽', '会客厅(原棋牌升级)'],
+    pilotisBlueprintImg: '/references/shentie-xifu-plot-a/pilotis/04-unit-4-pilotis.jpg',
+    pilotisFacilities: [
+      '会客厅（西翼 · 已由原规划“棋牌室”升级为会客厅）：配置 6 组四人茶叙洽谈桌、休闲沙发及独立卫生间',
+      '专属健身区 + 瑜伽室（北翼）：配置史密斯机、双哑铃床、3 台跑步机、3 台动感单车、茶水间及卫生间',
+      '休闲会客厅 & 四点半学堂（东翼双开间）：含弧形沙发会客厅、青少年课后学堂、茶水间及卫生间',
+      '南侧新增大堂：紧邻东入口叠水广场，入口旁设外卖柜与智能快递柜',
+    ],
+    pilotisZones: [
+      {
+        id: 'u4-fitness',
+        name: '专属健身区+瑜伽室',
+        zoneType: 'fitness',
+        color: '#cc645a',
+        localPos: [0.5, -10.2],
+        size: [9.4, 8.8],
+        details: '北翼全器械健身房与瑜伽空间（史密斯机、哑铃床、跑步机、动感单车）',
+      },
+      {
+        id: 'u4-lounge-upgraded',
+        name: '会客厅（原棋牌升级）',
+        zoneType: 'lounge',
+        color: '#4e8bc4',
+        localPos: [-10.6, 0.8],
+        size: [8.8, 9.2],
+        upgradedFromChess: true,
+        details: '原图纸“棋牌室”已统一取消并升级为安静雅致的邻里“会客厅”',
+      },
+      {
+        id: 'u4-lounge-east',
+        name: '休闲会客厅',
+        zoneType: 'lounge',
+        color: '#5b7aa6',
+        localPos: [10.4, -0.5],
+        size: [8.2, 7.6],
+        details: '东翼中段沙发会客厅，配独立茶水间与卫生间',
+      },
+      {
+        id: 'u4-school',
+        name: '四点半学堂',
+        zoneType: 'school430',
+        color: '#469e74',
+        localPos: [10.2, 7.6],
+        size: [8.2, 7.4],
+        details: '东翼南段儿童课后四点半学堂与阅读陪伴空间',
+      },
+    ],
     sunlightScore: '东南向迎晨光与午后暖阳，夏季穿堂东南海风凉爽',
     noiseNote: '处于地块东北静谧山麓角，三面绿树环绕，居住私密性与安静度极高',
     viewSummary: '35层高区地标，西北贴近赤湾山原生林海，东南俯瞰东入口叠水广场与大海',
@@ -329,6 +547,7 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
   {
     id: 'unit-5',
     unitNumber: 5,
+    cadCode: '1E',
     name: '1栋5单元',
     shortLabel: '5单元 · 35F',
     totalFloors: 35,
@@ -336,10 +555,47 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
     floorHeight: 3.0,
     position: [31.8, -65.9],
     rotationY: 0.59,
+    lobbySide: 'south',
     compassFacing: '东南向 146°（背山面园·双水景核心楼栋）',
-    pilotisTheme: '首层架空层 · 全龄共享会客厅（邻物业服务用房）',
-    pilotisFacilities: ['社区便民管家服务衔接点', '四点半学堂与邻里手工长桌', '直通东侧叠水与中央花园双动线'],
-    propertyNote: '北侧裙房衔接社区物业服务用房，日常管家响应便捷',
+    pilotisTheme: '五单元架空层 · 青年自习区 / 会客厅 / 儿童活动区 / 信报箱',
+    pilotisSummaryTags: ['青年自习区', '会客厅(原棋牌升级)', '儿童活动区', '信报箱'],
+    pilotisBlueprintImg: '/references/shentie-xifu-plot-a/pilotis/05-unit-5-pilotis.jpg',
+    pilotisFacilities: [
+      '青年自习区 & 会客厅（北翼 · 原图纸“棋牌室”已统一调整为会客厅与自习空间）：安静阅读与邻里茶叙共享',
+      '儿童活动区（东翼大型童玩馆）：配置儿童攀岩墙、海洋泡泡池、摇摇马及双组超级积木桌',
+      '信报箱 & 南侧新增大堂：精装归家大堂连接中心花园步道，设集中信报箱服务区',
+    ],
+    pilotisZones: [
+      {
+        id: 'u5-study-lounge',
+        name: '青年自习区 & 会客厅',
+        zoneType: 'study',
+        color: '#8465b8',
+        localPos: [0.4, -10.2],
+        size: [9.4, 8.8],
+        upgradedFromChess: true,
+        details: '结合深铁城服清单与最新修改：原图纸北翼棋牌区已升级为会客厅与青年自习区',
+      },
+      {
+        id: 'u5-kids',
+        name: '儿童活动区',
+        zoneType: 'kids',
+        color: '#e5b84b',
+        localPos: [10.4, 2.4],
+        size: [8.8, 12.2],
+        details: '东翼全龄儿童游乐馆，含攀岩墙、泡泡池、摇摇马与双积木互动台',
+      },
+      {
+        id: 'u5-service',
+        name: '新增大堂 & 信报箱',
+        zoneType: 'service',
+        color: '#5fa89c',
+        localPos: [0.0, 9.6],
+        size: [9.2, 6.8],
+        details: '南向精装归家大堂与集中信报箱区',
+      },
+    ],
+    propertyNote: '西北侧裙房衔接社区物业服务用房与北侧次入口环形广场',
     sunlightScore: '东南正对园林腹地与2/3单元大间距豁口，全楼层日照充沛',
     noiseNote: '深居社区北排内环，背靠山林隔绝城市喧嚣，公认静谧宜居单元',
     viewSummary: '北揽赤湾山薄片山体，南拥中央大草坪与东侧叠水双园景，高区看海',
@@ -352,6 +608,7 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
   {
     id: 'unit-6',
     unitNumber: 6,
+    cadCode: '1F',
     name: '1栋6单元',
     shortLabel: '6单元 · 35F',
     totalFloors: 35,
@@ -359,10 +616,47 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
     floorHeight: 3.0,
     position: [-23.3, -45.3],
     rotationY: 0.61,
+    lobbySide: 'east',
     compassFacing: '东南向 145°（公认楼王位·百米楼距揽山园海三重景）',
-    pilotisTheme: '首层架空层 · 颐乐康养长者雅集坊',
-    pilotisFacilities: ['无障碍平缓归家坡道与休憩茶座', '长者书画棋艺交流角', '南向敞开式观景外廊直面中心草坪'],
-    propertyNote: '东北侧裙房连接物业服务用房与北侧次入口礼仪门楼',
+    pilotisTheme: '六单元架空层 · 会客厅 / 四点半学堂 / 信报箱',
+    pilotisSummaryTags: ['会客厅(原棋牌升级)', '四点半学堂', '信报箱'],
+    pilotisBlueprintImg: '/references/shentie-xifu-plot-a/pilotis/06-unit-6-pilotis.jpg',
+    pilotisFacilities: [
+      '会客厅（西翼 · 已由原预设“棋牌室”全面升级为会客厅，兼设静音阅读自习席）：视野直通中心花园林带',
+      '四点半学堂（南翼三开间教育馆）：含东、西 2 间独立小教室、中央课桌辅导大厅及后勤区',
+      '信报箱 & 东侧新增大堂：衔接北入口环形迎宾庭院与中心大草坪归家轴线',
+    ],
+    pilotisZones: [
+      {
+        id: 'u6-lounge',
+        name: '会客厅（原棋牌升级）',
+        zoneType: 'lounge',
+        color: '#4e8bc4',
+        localPos: [-10.6, 0.4],
+        size: [9.0, 9.6],
+        upgradedFromChess: true,
+        details: '原预设“棋牌室”已全部升级为邻里会客厅（兼具书吧自习长桌与休闲会客席）',
+      },
+      {
+        id: 'u6-school',
+        name: '四点半学堂（双小教室）',
+        zoneType: 'school430',
+        color: '#469e74',
+        localPos: [0.4, 9.4],
+        size: [14.2, 7.6],
+        details: '南翼超阔四点半学堂，配备2间独立小教室、中央辅导大厅与后勤区',
+      },
+      {
+        id: 'u6-service',
+        name: '新增大堂 & 信报箱',
+        zoneType: 'service',
+        color: '#5fa89c',
+        localPos: [9.8, 0.2],
+        size: [7.6, 8.2],
+        details: '东向精装归家大堂与集中信报箱配套',
+      },
+    ],
+    propertyNote: '东北侧连接北次入口礼仪广场与物业服务用房',
     sunlightScore: '正前方为超110米纵深中央花园，从低层到35层顶楼均享奢阔日照与通风',
     noiseNote: '远离周边主干道，处于山麓与中心园林之间，静谧度满分',
     viewSummary: 'A地块核心景观王座：背倚赤湾山，前拥超百米中心水景草坪，高层直眺赤湾海港',
@@ -376,6 +670,7 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
   {
     id: 'unit-7',
     unitNumber: 7,
+    cadCode: '1G',
     name: '1栋7单元',
     shortLabel: '7单元 · 35F',
     totalFloors: 35,
@@ -383,12 +678,50 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
     floorHeight: 3.0,
     position: [-89.8, -22.7],
     rotationY: 0.57,
+    lobbySide: 'east',
     compassFacing: '东南向 147°（西麓林语·俯瞰蜿蜒镜面水系）',
-    pilotisTheme: '首层架空层 · 森系自然科普与青年社交吧',
-    pilotisFacilities: ['无障碍电梯厅直达通道（配05/06无障碍户）', '植物标本自然美育角', '林荫休闲吧台'],
+    pilotisTheme: '七单元架空层 · 会客厅 / 综合健身区 / 乒乓球区',
+    pilotisSummaryTags: ['会客厅(原棋牌升级)', '综合健身区', '乒乓球区'],
+    pilotisBlueprintImg: '/references/shentie-xifu-plot-a/pilotis/07-unit-7-pilotis.jpg',
+    pilotisFacilities: [
+      '会客厅（西翼 · 已由原规划“棋牌室/棋牌区”全面升级为会客厅）：配茶水柜、多组会客茶座、沙发组及卫生间',
+      '综合健身区（北翼）：含力量器械区、有氧跑步区、饮水柜及男女独立更衣间、卫生间',
+      '乒乓球区（南翼）：独立室内双标准球台乒乓球运动馆，直望中心水景花园',
+      '东侧新增大堂：配双侧开放休闲廊与无障碍平缓坡道（衔接本栋 05/06 无障碍户型）',
+    ],
+    pilotisZones: [
+      {
+        id: 'u7-fitness',
+        name: '综合健身区',
+        zoneType: 'fitness',
+        color: '#cc645a',
+        localPos: [0.4, -10.2],
+        size: [9.0, 9.0],
+        details: '北翼大型综合健身房，含器械区、有氧区、饮水柜及双更衣间',
+      },
+      {
+        id: 'u7-lounge',
+        name: '会客厅（原棋牌升级）',
+        zoneType: 'lounge',
+        color: '#4e8bc4',
+        localPos: [-10.6, 0.8],
+        size: [9.0, 9.4],
+        upgradedFromChess: true,
+        details: '原图纸“棋牌区”已全部升级改造为宽敞明亮的邻里“会客厅”，配茶水柜',
+      },
+      {
+        id: 'u7-pingpong',
+        name: '乒乓球区',
+        zoneType: 'pingpong',
+        color: '#a87d51',
+        localPos: [1.2, 9.6],
+        size: [12.4, 7.6],
+        details: '南翼双标准球台室内乒乓球馆，动线独立、采光充沛',
+      },
+    ],
     sunlightScore: '东南向正看中心花园西侧水院，午后阳光通透充足',
-    noiseNote: '西北临规划威武街（支路车流极少），被外围浓密乔木林带环抱，十分幽静',
-    viewSummary: '含05/06户无障碍关怀房源，东南俯瞰中心蜿蜒蓝色水院，西北望赤湾山与小南山余脉',
+    noiseNote: '西北临规划威武街支路，被外围浓密乔木林带环抱，十分幽静',
+    viewSummary: '含05/06户无障碍关怀房源，东南俯瞰中心蜿蜒蓝色水院，西北望赤湾山余脉',
     apartments: buildApartmentsForUnit(7, 0.57, {
       '03': '东南向正看中心蜿蜒溪流水院，中高区越过地铁综合楼远眺赤湾港',
       '05': '70㎡无障碍关怀两房，东南向直看中心蓝色水景与草坪，采光通透',
@@ -398,6 +731,7 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
   {
     id: 'unit-8',
     unitNumber: 8,
+    cadCode: '1H',
     name: '1栋8单元',
     shortLabel: '8单元 · 35F',
     totalFloors: 35,
@@ -405,9 +739,46 @@ export const TOWER_UNITS: TowerUnitSpec[] = [
     floorHeight: 3.0,
     position: [-100.6, 36.1],
     rotationY: 0.288,
+    lobbySide: 'north',
     compassFacing: '南偏东 16°（西翼瞰海·近赏水院与综合楼空中绿顶）',
-    pilotisTheme: '首层架空层 · 康体无障碍关怀驿站 & 邻里棋牌角',
-    pilotisFacilities: ['全无障碍宽敞归家门厅（配03/04/05无障碍户）', '户外林荫花园外摆座', '近西侧营盘街人行便捷出口'],
+    pilotisTheme: '八单元架空层 · 休闲会客厅 / 综合健身区 / 插花区',
+    pilotisSummaryTags: ['休闲会客厅', '综合健身区', '插花区'],
+    pilotisBlueprintImg: '/references/shentie-xifu-plot-a/pilotis/08-unit-8-pilotis.jpg',
+    pilotisFacilities: [
+      '休闲会客厅（南翼）：围合式沙发主会客厅，三面采光俯瞰南侧园林绿意',
+      '综合健身区（东翼）：配置 3 台动感单车、2 台椭圆机、综合力量器、饮水柜及卫生间',
+      '插花区（中东厅）：8 人花艺长桌与邻里休闲沙发角，与东侧中心水院景观渗透',
+      '北侧新增大堂：无障碍平缓坡道入户（配本栋 03/04/05 无障碍户型），门厅外设集中信报箱与快递柜',
+    ],
+    pilotisZones: [
+      {
+        id: 'u8-floral',
+        name: '插花区',
+        zoneType: 'floral',
+        color: '#6ca85e',
+        localPos: [5.4, -1.2],
+        size: [6.4, 7.6],
+        details: '中东厅花艺美学区，配 8 人插花长桌与沙发茶座',
+      },
+      {
+        id: 'u8-fitness',
+        name: '综合健身区',
+        zoneType: 'fitness',
+        color: '#cc645a',
+        localPos: [11.2, -1.2],
+        size: [6.6, 8.8],
+        details: '东翼观景健身房，配置动感单车、椭圆机、力量训练器与饮水柜',
+      },
+      {
+        id: 'u8-lounge',
+        name: '休闲会客厅',
+        zoneType: 'lounge',
+        color: '#5b7aa6',
+        localPos: [1.8, 9.2],
+        size: [8.4, 7.8],
+        details: '南翼精装围合沙发会客厅，静享园林绿意',
+      },
+    ],
     sunlightScore: '南侧为11层地铁综合楼，13层以上南向彻底无遮挡，西晒有双层Low-E玻璃隔热',
     noiseNote: '西临规划营盘街支路，东拥中心水系景观，15层以上开阔通透',
     viewSummary: '含03/04/05无障碍户型，东揽中心蜿蜒水景，13层以上南向直眺赤湾港巨轮与海景',
@@ -428,15 +799,15 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
     position: [18, 6.5, 96],
     cameraOffset: [26, 26, 138],
     summary:
-      '深铁熙府标志性 TOD 垂直归家枢纽（还原实拍图深古铜弧形挑檐玻璃大堂），连接赤湾路市政标高（0m）与社区 5.2m 抬升园林盖板。',
+      '深铁熙府标志性 TOD 垂直归家枢纽（还原实拍图深古铜弧形挑檐玻璃大堂与总平图双公共提升大堂），连接赤湾路市政标高（0m）与社区 5.2m 抬升园林盖板。',
     metrics: [
       { label: '高差衔接', value: '0m → +5.2m 盖板' },
       { label: '外立面材质', value: '深灰古铜氟碳铝板 + 超白玻璃幕墙' },
       { label: '距左炮台东站', value: '步行约 180 米' },
     ],
     details: [
-      '南主入口提升大堂内置双自动扶梯与无障碍垂直电梯，实现地铁出站到社区园林的全天候无雨归家。',
-      '社区中央同步设置弧形金属挑檐“云境会客廊架”（见实拍图04），挑檐内嵌暖光灯槽，环抱中心阳光草坪与镜面水院。',
+      '南主入口设公共提升大堂(1)与(2)，内置自动扶梯与无障碍垂直电梯，北侧 5/6 单元间另设次入口环形提升大堂。',
+      '社区中央同步设置弧形金属挑檐“云境户外会客厅”（见实拍图04及架空层总平图），挑檐内嵌暖光灯槽，环抱中心阳光草坪与镜面水院。',
     ],
   },
   {
@@ -447,15 +818,15 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
     position: [-14, 5.8, 16],
     cameraOffset: [-25, 48, 72],
     summary:
-      '占地超万平方米的围合式中心大花园，以蜿蜒流淌的浅蓝镜面叠水、微地形阳光草坪、弧形木栈廊架与多层热带乔木营造度假式归家动线。',
+      '占地超万平方米的围合式中心大花园，以蜿蜒流淌的浅蓝镜面叠水、微地形阳光草坪、弧形木栈廊架与多层亚热带乔木棕榈营造度假式归家动线。',
     metrics: [
       { label: '南北最大楼距', value: '约 112 米' },
-      { label: '景观主题', value: '一园四景 · 园藏八景' },
+      { label: '首层泛会所', value: '1–8单元全架空（棋牌室已全改为会客厅）' },
       { label: '慢跑环线', value: '约 650m 林荫有氧跑道' },
     ],
     details: [
       '中心水系自 6/7 单元林谷蜿蜒流向 1/8 单元南侧镜面水院，另于 3/4/5 单元东入口设阶梯叠水迎宾广场。',
-      '甄选小叶榄仁、香樟、朴树、凤凰木与多层次灌木花境，夜间配备低位防眩暖光草坪灯与水底星光灯。',
+      '园林与各栋 4.8m 挑高首层架空层（会客厅、四点半学堂、健身瑜伽、儿童游乐天地、插花区、台球/乒乓球区）无缝渗透。',
     ],
   },
   {
@@ -474,7 +845,7 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
     ],
     details: [
       '与住宅区物理分隔并设有独立校园接送缓冲区，业主幼儿不出地块即可安心入托。',
-      '低矮的 3 层退台绿顶设计不仅成为 1、2、3 单元低楼层的俯瞰第五立面风景，也确保了东向与东南向毫无采光遮挡。',
+      '低矮的 3 层退台绿顶设计成为 1、2、3 单元低楼层的俯瞰第五立面风景，保障东向与东南向毫无采光遮挡。',
     ],
   },
   {
@@ -487,8 +858,8 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
     summary:
       '位于地块西南角赤湾路旁的 11 层现代深灰金属网格幕墙办公楼（见夜景实拍图左下角），配 U 型空中绿顶裙房。',
     metrics: [
-      { label: '建筑形态', value: '11 层塔楼 + 围合绿顶裙房' },
-      { label: '立面特征', value: '深灰铝框网格幕墙' },
+      { label: '建筑形态', value: '11 层立体铝框塔楼 + 绿顶裙房' },
+      { label: '立面特征', value: '深灰氟碳铝框 + 蓝灰Low-E幕墙' },
       { label: '功能定位', value: '地铁运营管理与综合办公配套' },
     ],
     details: [
@@ -504,10 +875,10 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
     position: [225, 12, 10],
     cameraOffset: [255, 95, 155],
     summary:
-      '紧邻 A 地块东侧规划市政路的大型九年一贯制学校（在建/兑现中），采用标志性风车状多翼连廊教学楼、屋顶花园与标准环形跑道绿茵足球场。',
+      '紧邻 A 地块东侧规划市政路的大型九年一贯制学校，采用标志性风车状多翼连廊教学楼、屋顶花园与标准环形跑道绿茵足球场。',
     metrics: [
-      { label: '运动配套', value: '标准环形跑道足球场 + 2片蓝球场' },
-      { label: '建筑特色', value: '红褐陶板多翼连廊 + 生态绿顶' },
+      { label: '运动配套', value: '标准环形跑道足球场 + 2片篮球场' },
+      { label: '建筑特色', value: '红褐陶板遮阳百叶连廊 + 生态绿顶' },
       { label: '对A地块价值', value: '保障东侧 3/4 单元百米永久开阔视野' },
     ],
     details: [
@@ -548,7 +919,7 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
       { label: '微气候效应', value: '冬季阻挡北风，四季提供高负氧离子山林鲜氧' },
     ],
     details: [
-      '4、5、6、7 单元沿赤湾山南麓等高线呈约 35° 顺山势展开，实现北向户户看翠绿山林、东南向户户揽园林与海风。',
+      '4、5、6、7 单元沿赤湾山南麓等高线顺山势展开，实现北向户户看翠绿山林、东南向户户揽园林与海风。',
     ],
   },
 ];
@@ -564,8 +935,14 @@ export const CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 'overview',
     label: '山海鸟瞰',
-    position: [-110, 182, 268],
-    target: [12, 38, -6],
+    position: [-108, 174, 260],
+    target: [12, 36, -6],
+  },
+  {
+    id: 'pilotis-walk',
+    label: '架空层漫游',
+    position: [-6, 18.5, 42],
+    target: [-20, 8.5, -36],
   },
   {
     id: 'courtyard',
@@ -584,11 +961,5 @@ export const CAMERA_PRESETS: CameraPreset[] = [
     label: '学校与地铁',
     position: [305, 146, 232],
     target: [95, 30, 15],
-  },
-  {
-    id: 'mountain-back',
-    label: '赤湾山北麓',
-    position: [-165, 165, -230],
-    target: [5, 42, 10],
   },
 ];
