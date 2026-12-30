@@ -36,6 +36,11 @@ import { PhotoUploadModal } from './components/PhotoUploadModal';
 
 const REFERENCE_ARCHIVES = [
   {
+    title: '《深铁熙府售房说明书》官方总平与 A–K 户型色块落位全图',
+    src: '/references/shentie-xifu-plot-a/sales-manual/00-master-color-plan.jpg',
+    note: '官方公示总平面示意图：完整标注1–3单元工字双翼（G/H/I/J/K户型）、4–7单元45°核心筒十字四翼风车（A/B/C/D户型）及8单元错位四翼风车（A/D/E/F户型）落位。',
+  },
+  {
     title: '赤湾运动公园方案总平图（薄片山拆除新建 20,000㎡ 体育公园）',
     src: '/references/shentie-xifu-plot-a/sports-park/02-sports-park-master-plan.jpg',
     note: '涵盖840m空中慢跑连桥、25m“海上升明月”圆环地标、2篮+2网+极限滑板碗池、2片五人足球场及300㎡伴山草坪剧场。',
@@ -522,9 +527,13 @@ export const App: React.FC = () => {
                     {selectedTower.name} ·{' '}
                     {unitSelection.floor === 1
                       ? '1层架空层泛会所'
-                      : `${unitSelection.floor}层 ${unitSelection.apartmentCode}户`}
+                      : selectedTower.refugeFloor === unitSelection.floor
+                      ? `${unitSelection.floor}层 避难层（消防与设备层）`
+                      : `${unitSelection.floor}层 ${unitSelection.apartmentCode}户（${
+                          selectedTower.apartments[unitSelection.apartmentCode].planType
+                        }户型）`}
                   </h2>
-                  <p className="inspector-subtitle">{selectedTower.compassFacing}</p>
+                  <p className="inspector-subtitle">{selectedTower.towerShapeLabel}</p>
                 </div>
                 <button
                   type="button"
@@ -574,8 +583,11 @@ export const App: React.FC = () => {
                   {[
                     { label: '1F 架空层', f: 1 },
                     { label: '8F 低区看园', f: 8 },
-                    { label: '20F 中高区', f: 20 },
-                    { label: `${selectedTower.totalFloors}F 顶层云端`, f: selectedTower.totalFloors },
+                    ...(selectedTower.refugeFloor
+                      ? [{ label: `${selectedTower.refugeFloor}F 避难层`, f: selectedTower.refugeFloor }]
+                      : []),
+                    { label: '25F 中高区', f: 25 },
+                    { label: `${selectedTower.totalFloors}F 顶层`, f: selectedTower.totalFloors },
                   ].map((q) => (
                     <button
                       key={q.f}
@@ -643,8 +655,55 @@ export const App: React.FC = () => {
                     <span>切换至标准住宅层查看 01–08 户型</span>
                   </button>
                 </div>
+              ) : selectedTower.refugeFloor === unitSelection.floor ? (
+                /* 16F (1-2单元) / 17F (4-8单元) 官方公示避难层详情 */
+                <div className="pilotis-detail-card">
+                  <h3 className="section-subhead">
+                    {selectedTower.name} {unitSelection.floor}F 超高层消防避难与设备转换层
+                  </h3>
+                  <p className="body-copy">
+                    依据《深铁熙府售房说明书》公示，本单元建筑高度超 100 米，第{' '}
+                    <span className="mono-num">{unitSelection.floor}</span>{' '}
+                    层为消防避难层及设备机房层，不设置可售住宅房源（本栋标准住宅分布于{' '}
+                    <span className="mono-num">2–{unitSelection.floor - 1}层、{unitSelection.floor + 1}–{selectedTower.totalFloors}层</span>
+                    ，共 <span className="mono-num">{selectedTower.totalHouseholds}</span> 套）。
+                  </p>
+                  <ul className="feature-list">
+                    <li>外立面特征：环通深古铜金属防雨通风百叶带，无住宅生活发光窗，局部设有挑檐遮阳结构。</li>
+                    <li>对下层采光提示：避难层局部出挑范围对紧邻下一层及以下楼层部分户型的厨房或卫生间采光有一定遮阳影响。</li>
+                  </ul>
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                    <button
+                      type="button"
+                      className="secondary-blueprint-btn"
+                      style={{ marginTop: 0 }}
+                      onClick={() =>
+                        setLightboxDoc({
+                          src: selectedTower.standardFloorBlueprintImg,
+                          title: `${selectedTower.name} ·《售房说明书》标准层平面图`,
+                          note: `${selectedTower.towerShapeLabel}（总套数 ${selectedTower.totalHouseholds} 套）。`,
+                        })
+                      }
+                    >
+                      <LayoutGrid size={13.5} />
+                      <span>查看本栋标准层 CAD 图</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-action-btn"
+                      onClick={() =>
+                        setUnitSelection({
+                          ...unitSelection,
+                          floor: unitSelection.floor + 1,
+                        })
+                      }
+                    >
+                      <span>上移至 {unitSelection.floor + 1}F 住宅层</span>
+                    </button>
+                  </div>
+                </div>
               ) : (
-                /* 2F..Top 具体户号详情 + 户型图 + 阳台看景切换 */
+                /* 2F..Top 具体户号详情 + 真实房间格局图 + 官方CAD详图 + 阳台看景切换 */
                 (() => {
                   const apt = selectedTower.apartments[unitSelection.apartmentCode];
                   return (
@@ -652,15 +711,17 @@ export const App: React.FC = () => {
                       <div className="metrics-strip">
                         <div className="metric-box">
                           <span className="metric-label">建筑面积</span>
-                          <span className="metric-val mono-num">约 {apt.areaSqm} ㎡</span>
+                          <span className="metric-val mono-num">{apt.grossAreaSqm.toFixed(2)} ㎡</span>
                         </div>
                         <div className="metric-box">
-                          <span className="metric-label">主采光朝向</span>
+                          <span className="metric-label">套内 / 使用率</span>
+                          <span className="metric-val mono-num">
+                            {apt.usableAreaSqm.toFixed(2)}㎡ · {apt.efficiencyRate}
+                          </span>
+                        </div>
+                        <div className="metric-box">
+                          <span className="metric-label">阳台主朝向</span>
                           <span className="metric-val">{apt.orientation}</span>
-                        </div>
-                        <div className="metric-box">
-                          <span className="metric-label">配售总价参考</span>
-                          <span className="metric-val mono-num">{apt.estTotalPriceWan}</span>
                         </div>
                       </div>
 
@@ -684,7 +745,7 @@ export const App: React.FC = () => {
                         <span>
                           {balconyMode
                             ? '退出阳台视角 · 返回全盘三维沙盘'
-                            : `进入 ${unitSelection.floor}F ${apt.code}户 阳台第一视角看山海景观`}
+                            : `进入 ${unitSelection.floor}F ${apt.code}户(${apt.planType}) 阳台 360° 看山海`}
                         </span>
                       </button>
 
@@ -694,13 +755,15 @@ export const App: React.FC = () => {
                         onSelectCode={(code: ApartmentCode) =>
                           setUnitSelection({ ...unitSelection, apartmentCode: code })
                         }
+                        onOpenBlueprint={(src, title, note) =>
+                          setLightboxDoc({ src, title, note })
+                        }
                       />
 
                       <div className="detail-group">
-                        <h3 className="section-subhead">景观视野与采光评估</h3>
+                        <h3 className="section-subhead">景观视野与《售房说明书》专项提示</h3>
                         <p className="body-copy">{apt.landscapeView}</p>
-                        <p className="body-copy muted-copy">{selectedTower.sunlightScore}</p>
-                        <p className="body-copy muted-copy">{selectedTower.noiseNote}</p>
+                        <p className="body-copy muted-copy">{apt.specialNotice}</p>
                       </div>
 
                       <div className="detail-group">
@@ -933,6 +996,37 @@ export const App: React.FC = () => {
                     <p>{item.note}</p>
                   </figcaption>
                 </figure>
+              ))}
+            </div>
+
+            <h3 className="section-subhead" style={{ marginTop: '18px' }}>
+              《深铁熙府售房说明书》1–8 单元官方标准层 CAD 平面图（点击放大查阅）
+            </h3>
+            <div className="cad-unit-strip">
+              {TOWER_UNITS.map((tw) => (
+                <button
+                  key={`std-${tw.id}`}
+                  type="button"
+                  className="cad-unit-card"
+                  onClick={() =>
+                    setLightboxDoc({
+                      src: tw.standardFloorBlueprintImg,
+                      title: `${tw.name} · 官方标准层 CAD 平面图`,
+                      note: `${tw.towerShapeLabel}（总套数 ${tw.totalHouseholds} 套${
+                        tw.refugeFloor ? ` · ${tw.refugeFloor}F为避难层` : ' · 无避难层'
+                      }）。`,
+                    })
+                  }
+                >
+                  <span className="cad-unit-title">
+                    {tw.name} · {tw.towerShape === 'h-wing' ? '工字双翼' : '十字四翼风车'} ({tw.totalHouseholds}套)
+                  </span>
+                  <span className="cad-unit-tags">
+                    {(['01', '02', '03', '05', '06'] as ApartmentCode[])
+                      .map((c) => `${c}:${tw.apartments[c].planType}(${Math.round(tw.apartments[c].grossAreaSqm)}㎡)`)
+                      .join(' · ')}
+                  </span>
+                </button>
               ))}
             </div>
 

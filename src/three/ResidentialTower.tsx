@@ -29,59 +29,6 @@ interface ResidentialTowerProps {
 
 const APT_CODES: ApartmentCode[] = ['01', '02', '03', '04', '05', '06', '07', '08'];
 
-const WING_BLOCKS: Record<
-  ApartmentCode,
-  {
-    pos: [number, number];
-    size: [number, number];
-    balconyOffset: [number, number];
-    balconySize: [number, number];
-  }
-> = {
-  '01': { pos: [-10.0, -8.85], size: [9.3, 8.05], balconyOffset: [-10.0, -13.15], balconySize: [5.2, 0.7] },
-  '02': { pos: [-11.4, -0.8], size: [8.7, 7.75], balconyOffset: [-16.05, -0.8], balconySize: [0.7, 4.6] },
-  '03': { pos: [-11.3, 7.6], size: [8.2, 8.75], balconyOffset: [-11.2, 12.28], balconySize: [5.4, 0.72] },
-  '04': { pos: [-4.2, 9.0], size: [5.8, 8.35], balconyOffset: [-4.5, 13.48], balconySize: [4.4, 0.72] },
-  '05': { pos: [4.2, 9.0], size: [5.8, 8.35], balconyOffset: [4.5, 13.48], balconySize: [4.4, 0.72] },
-  '06': { pos: [11.3, 7.6], size: [8.2, 8.75], balconyOffset: [11.2, 12.28], balconySize: [5.4, 0.72] },
-  '07': { pos: [11.4, -0.8], size: [8.7, 7.75], balconyOffset: [16.05, -0.8], balconySize: [0.7, 4.6] },
-  '08': { pos: [10.0, -8.85], size: [9.3, 8.05], balconyOffset: [10.0, -13.15], balconySize: [5.2, 0.7] },
-};
-
-// Shared rounded-rectangle bullnose cornice geometry matching Photos 04, 14, 15!
-let cachedRoundedWingCorniceGeo: THREE.ExtrudeGeometry | null = null;
-function getRoundedWingCorniceGeo(): THREE.ExtrudeGeometry {
-  if (cachedRoundedWingCorniceGeo) return cachedRoundedWingCorniceGeo;
-  const w = 11.45;
-  const d = 26.6;
-  const r = 0.85; // Signature smooth rounded corner radius from Photo 14!
-  const hw = w / 2;
-  const hd = d / 2;
-
-  const s = new THREE.Shape();
-  s.moveTo(-hw + r, -hd);
-  s.lineTo(hw - r, -hd);
-  s.quadraticCurveTo(hw, -hd, hw, -hd + r);
-  s.lineTo(hw, hd - r);
-  s.quadraticCurveTo(hw, hd, hw - r, hd);
-  s.lineTo(-hw + r, hd);
-  s.quadraticCurveTo(-hw, hd, -hw, hd - r);
-  s.lineTo(-hw, -hd + r);
-  s.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
-
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.28,
-    bevelEnabled: true,
-    bevelThickness: 0.08,
-    bevelSize: 0.09,
-    bevelSegments: 3,
-    curveSegments: 8,
-  });
-  geo.rotateX(-Math.PI / 2);
-  cachedRoundedWingCorniceGeo = geo;
-  return geo;
-}
-
 export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
   tower,
   isNight,
@@ -98,6 +45,8 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
   const steppedCorniceInstRef = useRef<THREE.InstancedMesh>(null);
   const glassRailInstRef = useRef<THREE.InstancedMesh>(null);
   const balconyDeckInstRef = useRef<THREE.InstancedMesh>(null);
+  const bayWindowInstRef = useRef<THREE.InstancedMesh>(null);
+  const vrvLouverInstRef = useRef<THREE.InstancedMesh>(null);
 
   const [hovered, setHovered] = useState<{ floor: number; apt: ApartmentCode } | null>(null);
 
@@ -106,7 +55,6 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
   const bodyCenterY = tower.pilotisHeight + bodyHeight / 2;
   const roofBaseY = tower.pilotisHeight + bodyHeight;
 
-  const roundedCorniceGeo = useMemo(() => getRoundedWingCorniceGeo(), []);
   const xifuLedTex = useMemo(() => getXifuLedSignTexture(), []);
 
   const { facadeMap, emissiveMap, roughnessMap, bumpMap } = useMemo(() => {
@@ -131,37 +79,68 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
     return { facadeMap: m, emissiveMap: em, roughnessMap: rm, bumpMap: bm };
   }, [residentialFloors, tower.unitNumber]);
 
-  const { slabMatrices, steppedCorniceMatrices, glassRailMatrices, deckMatrices } = useMemo(() => {
+  const {
+    slabMatrices,
+    steppedCorniceMatrices,
+    glassRailMatrices,
+    deckMatrices,
+    bayWindowMatrices,
+    vrvLouverMatrices,
+    ledStripCorners,
+    plinthBounds,
+  } = useMemo(() => {
     const slabs: THREE.Matrix4[] = [];
     const steppedCornices: THREE.Matrix4[] = [];
     const rails: THREE.Matrix4[] = [];
     const decks: THREE.Matrix4[] = [];
+    const bayWins: THREE.Matrix4[] = [];
+    const vrvBoxes: THREE.Matrix4[] = [];
     const dummy = new THREE.Object3D();
 
-    for (let f = 0; f < residentialFloors; f++) {
-      const floorBaseY = tower.pilotisHeight + f * tower.floorHeight;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
 
-      // Every-3-floor rounded-corner champagne-bronze bullnose cornice (Photos 04, 14, 15!)
-      if (f % 3 === 0) {
-        for (const side of [-1, 1]) {
-          dummy.position.set(side * 10.2, floorBaseY + 0.02, -0.3);
-          dummy.scale.set(1, 1, 1);
+    for (const code of APT_CODES) {
+      const blk = tower.apartments[code].wingBlock;
+      minX = Math.min(minX, blk.pos[0] - blk.size[0] / 2);
+      maxX = Math.max(maxX, blk.pos[0] + blk.size[0] / 2);
+      minZ = Math.min(minZ, blk.pos[1] - blk.size[1] / 2);
+      maxZ = Math.max(maxZ, blk.pos[1] + blk.size[1] / 2);
+    }
+
+    for (let f = 0; f < residentialFloors; f++) {
+      const actualFloor = f + 2;
+      const floorBaseY = tower.pilotisHeight + f * tower.floorHeight;
+      const isRefuge = tower.refugeFloor === actualFloor;
+
+      for (const code of APT_CODES) {
+        const blk = tower.apartments[code].wingBlock;
+
+        // Every-3-floor stepped champagne-bronze cornice following exact wing footprint
+        if (f % 3 === 0 || isRefuge) {
+          dummy.position.set(blk.pos[0], floorBaseY + 0.12, blk.pos[1]);
+          dummy.scale.set(
+            blk.size[0] + (isRefuge ? 0.68 : 0.42),
+            isRefuge ? 0.34 : 0.26,
+            blk.size[1] + (isRefuge ? 0.68 : 0.42)
+          );
           dummy.updateMatrix();
           steppedCornices.push(dummy.matrix.clone());
-        }
-      } else {
-        for (const side of [-1, 1]) {
-          dummy.position.set(side * 10.2, floorBaseY + 0.12, -0.3);
-          dummy.scale.set(11.05, 0.2, 26.0);
+        } else {
+          dummy.position.set(blk.pos[0], floorBaseY + 0.1, blk.pos[1]);
+          dummy.scale.set(blk.size[0] + 0.16, 0.18, blk.size[1] + 0.16);
           dummy.updateMatrix();
           slabs.push(dummy.matrix.clone());
         }
-      }
 
-      for (const code of APT_CODES) {
-        const blk = WING_BLOCKS[code];
+        // Refuge floor (16F on Units 1-2, 17F on Units 4-8) has no residential balconies or bay windows
+        if (isRefuge) continue;
+
+        // Cantilevered Living-Room Balcony Deck & Laminated Glass Balustrade
         dummy.position.set(blk.balconyOffset[0], floorBaseY + 0.14, blk.balconyOffset[1]);
-        dummy.scale.set(blk.balconySize[0] + 0.16, 0.22, blk.balconySize[1] + 0.16);
+        dummy.scale.set(blk.balconySize[0] + 0.14, 0.22, blk.balconySize[1] + 0.14);
         dummy.updateMatrix();
         decks.push(dummy.matrix.clone());
 
@@ -169,34 +148,100 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
         dummy.scale.set(blk.balconySize[0], 1.12, blk.balconySize[1]);
         dummy.updateMatrix();
         rails.push(dummy.matrix.clone());
+
+        // Official CAD Bedroom Bay Windows (凸窗) & Multi-Split VRV Outdoor AC Louver Platforms
+        for (const bw of blk.bayWindows) {
+          if (bw.isVrv) {
+            dummy.position.set(bw.offset[0], floorBaseY + 1.45, bw.offset[1]);
+            dummy.scale.set(bw.size[0], 1.95, bw.size[1]);
+            dummy.updateMatrix();
+            vrvBoxes.push(dummy.matrix.clone());
+          } else {
+            dummy.position.set(bw.offset[0], floorBaseY + 1.48, bw.offset[1]);
+            dummy.scale.set(bw.size[0], 1.85, bw.size[1]);
+            dummy.updateMatrix();
+            bayWins.push(dummy.matrix.clone());
+          }
+        }
       }
     }
+
+    // Salient outer facade corners for warm-gold vertical LED architectural strips
+    const strips: [number, number][] = [];
+    if (tower.towerShape === 'h-wing') {
+      strips.push(
+        [-13.48, -13.88],
+        [13.48, -13.88],
+        [-13.62, 14.18],
+        [-7.55, 14.18],
+        [7.55, 14.18],
+        [13.62, 14.18],
+        [-1.48, 14.18],
+        [1.48, 14.18]
+      );
+    } else if (tower.towerShape === 'pinwheel-45') {
+      const eastMax = tower.unitNumber === 7 ? 17.98 : 19.08;
+      const eastZ = tower.unitNumber === 7 ? 6.92 : 8.28;
+      strips.push(
+        [-19.28, -4.05],
+        [-19.28, 6.25],
+        [-8.28, 19.08],
+        [8.28, 19.08],
+        [eastMax, eastZ],
+        [eastMax, -eastZ],
+        [6.25, -19.28],
+        [-4.05, -19.28]
+      );
+    } else {
+      strips.push(
+        [-5.15, -17.35],
+        [4.05, -17.35],
+        [-19.25, -6.85],
+        [-19.25, 6.85],
+        [-6.85, 17.35],
+        [8.85, 17.35],
+        [19.25, 4.05],
+        [19.25, -5.15]
+      );
+    }
+
     return {
       slabMatrices: slabs,
       steppedCorniceMatrices: steppedCornices,
       glassRailMatrices: rails,
       deckMatrices: decks,
+      bayWindowMatrices: bayWins,
+      vrvLouverMatrices: vrvBoxes,
+      ledStripCorners: strips,
+      plinthBounds: {
+        cx: (minX + maxX) / 2,
+        cz: (minZ + maxZ) / 2,
+        w: maxX - minX,
+        d: maxZ - minZ,
+      },
     };
-  }, [residentialFloors, tower.pilotisHeight, tower.floorHeight]);
+  }, [residentialFloors, tower]);
 
   useLayoutEffect(() => {
-    if (slabInstRef.current) {
-      slabMatrices.forEach((m, i) => slabInstRef.current!.setMatrixAt(i, m));
-      slabInstRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (steppedCorniceInstRef.current) {
-      steppedCorniceMatrices.forEach((m, i) => steppedCorniceInstRef.current!.setMatrixAt(i, m));
-      steppedCorniceInstRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (balconyDeckInstRef.current) {
-      deckMatrices.forEach((m, i) => balconyDeckInstRef.current!.setMatrixAt(i, m));
-      balconyDeckInstRef.current.instanceMatrix.needsUpdate = true;
-    }
-    if (glassRailInstRef.current) {
-      glassRailMatrices.forEach((m, i) => glassRailInstRef.current!.setMatrixAt(i, m));
-      glassRailInstRef.current.instanceMatrix.needsUpdate = true;
-    }
-  }, [slabMatrices, steppedCorniceMatrices, deckMatrices, glassRailMatrices]);
+    const apply = (ref: React.RefObject<THREE.InstancedMesh>, mats: THREE.Matrix4[]) => {
+      if (!ref.current) return;
+      mats.forEach((m, i) => ref.current!.setMatrixAt(i, m));
+      ref.current.instanceMatrix.needsUpdate = true;
+    };
+    apply(slabInstRef, slabMatrices);
+    apply(steppedCorniceInstRef, steppedCorniceMatrices);
+    apply(balconyDeckInstRef, deckMatrices);
+    apply(glassRailInstRef, glassRailMatrices);
+    apply(bayWindowInstRef, bayWindowMatrices);
+    apply(vrvLouverInstRef, vrvLouverMatrices);
+  }, [
+    slabMatrices,
+    steppedCorniceMatrices,
+    deckMatrices,
+    glassRailMatrices,
+    bayWindowMatrices,
+    vrvLouverMatrices,
+  ]);
 
   const resolveHit = (e: ThreeEvent<MouseEvent>): { floor: number; apt: ApartmentCode } | null => {
     if (!groupRef.current) return null;
@@ -209,13 +254,18 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
       );
     }
 
-    let bestApt: ApartmentCode = '04';
+    let bestApt: ApartmentCode = '03';
     let bestDist = Infinity;
     for (const code of APT_CODES) {
-      const [bx, bz] = WING_BLOCKS[code].pos;
-      const d = (localPt.x - bx) ** 2 + (localPt.z - bz) ** 2;
-      if (d < bestDist) {
-        bestDist = d;
+      const blk = tower.apartments[code].wingBlock;
+      // Normalized distance to each apartment wing rectangle so every wing selects accurately
+      const dx = Math.max(0, Math.abs(localPt.x - blk.pos[0]) - blk.size[0] * 0.45);
+      const dz = Math.max(0, Math.abs(localPt.z - blk.pos[1]) - blk.size[1] * 0.45);
+      const centerTieBreak =
+        ((localPt.x - blk.pos[0]) ** 2 + (localPt.z - blk.pos[1]) ** 2) * 0.01;
+      const score = dx * dx + dz * dz + centerTieBreak;
+      if (score < bestDist) {
+        bestDist = score;
         bestApt = code;
       }
     }
@@ -250,7 +300,6 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
   };
 
   const hasLamp = lampFactor > 0.01;
-  // Smooth continuous stone & glass shading tint so zero abrupt dark pop occurs at sunset!
   const stoneColor = useMemo(
     () => '#' + new THREE.Color('#dfd5c6').lerp(new THREE.Color('#52483e'), nightFactor).getHexString(),
     [nightFactor]
@@ -267,6 +316,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
     () => '#' + new THREE.Color('#5c87ab').lerp(new THREE.Color('#243a4f'), nightFactor).getHexString(),
     [nightFactor]
   );
+
   const isTowerSelected = selection?.unitId === tower.id;
   const isPilotisFocused = showPilotisTags;
   const activeHighlight = isTowerSelected
@@ -275,29 +325,48 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
     ? { floor: hovered.floor, apt: hovered.apt, isSelected: false }
     : null;
 
-  const ledStripCorners: [number, number][] = useMemo(
-    () => [
-      [-15.32, 11.92],
-      [-6.62, 11.92],
-      [-1.32, 13.15],
-      [1.32, 13.15],
-      [6.62, 11.92],
-      [15.32, 11.92],
-      [-14.62, -12.82],
-      [14.62, -12.82],
-    ],
-    []
-  );
-
   const lobbyTransform = useMemo(() => {
     if (tower.lobbySide === 'north') {
       return { pos: [0, 0, -10.8] as [number, number, number], rot: Math.PI };
     }
     if (tower.lobbySide === 'east') {
-      return { pos: [11.6, 0, 0] as [number, number, number], rot: Math.PI / 2 };
+      return { pos: [10.6, 0, 0] as [number, number, number], rot: Math.PI / 2 };
     }
-    return { pos: [0, 0, 11.4] as [number, number, number], rot: 0 };
+    return { pos: [0, 0, 10.8] as [number, number, number], rot: 0 };
   }, [tower.lobbySide]);
+
+  // Rooftop Sky-Blue Glass Crown Configurations tailored to each tower's official CAD shape!
+  const crownWings = useMemo(() => {
+    if (tower.towerShape === 'h-wing') {
+      return [
+        { pos: [-9.2, 2.85, 0.4] as [number, number, number], size: [9.4, 3.7, 21.8] as [number, number, number] },
+        { pos: [9.2, 2.85, 0.4] as [number, number, number], size: [9.4, 3.7, 21.8] as [number, number, number] },
+      ];
+    }
+    if (tower.towerShape === 'pinwheel-45') {
+      const eastX = tower.unitNumber === 7 ? 12.6 : 13.2;
+      const eastW = tower.unitNumber === 7 ? 9.2 : 10.2;
+      const eastD = tower.unitNumber === 7 ? 12.6 : 15.2;
+      return [
+        { pos: [0, 2.85, 13.2] as [number, number, number], size: [15.2, 3.7, 10.2] as [number, number, number] },
+        { pos: [eastX, 2.85, 0] as [number, number, number], size: [eastW, 3.7, eastD] as [number, number, number] },
+        { pos: [-14.2, 2.55, 1.1] as [number, number, number], size: [8.6, 3.1, 9.6] as [number, number, number] },
+        { pos: [1.1, 2.55, -14.2] as [number, number, number], size: [9.6, 3.1, 8.6] as [number, number, number] },
+      ];
+    }
+    // pinwheel-8
+    return [
+      { pos: [-14.2, 2.75, 0] as [number, number, number], size: [9.2, 3.5, 12.8] as [number, number, number] },
+      { pos: [0.8, 2.75, 12.5] as [number, number, number], size: [14.8, 3.5, 9.0] as [number, number, number] },
+      { pos: [14.8, 2.55, -0.5] as [number, number, number], size: [7.6, 3.1, 8.6] as [number, number, number] },
+      { pos: [-0.5, 2.55, -13.0] as [number, number, number], size: [8.6, 3.1, 7.8] as [number, number, number] },
+    ];
+  }, [tower.towerShape, tower.unitNumber]);
+
+  const refugeY =
+    tower.refugeFloor !== null
+      ? tower.pilotisHeight + (tower.refugeFloor - 1.5) * tower.floorHeight
+      : null;
 
   return (
     <group
@@ -305,28 +374,44 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
       position={[tower.position[0], PODIUM_ELEVATION, tower.position[1]]}
       rotation={[0, tower.rotationY, 0]}
     >
-      {/* ================= 1F 首层架空层 (圆弧米白石材柱墩 + 斜切香槟铜雨棚 + 最新泛会所功能区!) ================= */}
+      {/* ================= 1F 首层架空层（匹配各栋真实平面底盘 + 1F/2F 外围钢结构防护雨棚 + 泛会所功能区） ================= */}
       <group
         onClick={handleClick}
         onPointerMove={handlePointerMove}
         onPointerOut={handlePointerOut}
       >
-        <mesh position={[0, 0.16, 0]} receiveShadow>
-          <boxGeometry args={[32.6, 0.32, 27.6]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.5} />
-        </mesh>
-        <mesh position={[0, 0.34, 0]} receiveShadow>
-          <boxGeometry args={[30.8, 0.1, 25.8]} />
-          <meshStandardMaterial color={stoneColor} roughness={0.4} />
-        </mesh>
+        {/* 1F Stepped Stone Plinth under each apartment wing + central core */}
+        {APT_CODES.map((code) => {
+          const blk = tower.apartments[code].wingBlock;
+          return (
+            <React.Fragment key={`plinth-${code}`}>
+              <mesh position={[blk.pos[0], 0.18, blk.pos[1]]} receiveShadow>
+                <boxGeometry args={[blk.size[0] + 0.8, 0.36, blk.size[1] + 0.8]} />
+                <meshStandardMaterial color={stoneColor} roughness={0.5} />
+              </mesh>
+              {/* 1F->2F Perimeter Steel-Structure Rain Canopy Overhang (《售房说明书》P72 第9条!) */}
+              <mesh position={[blk.pos[0], tower.pilotisHeight - 0.08, blk.pos[1]]} castShadow>
+                <boxGeometry args={[blk.size[0] + 1.45, 0.24, blk.size[1] + 1.45]} />
+                <meshStandardMaterial color="#8f7e6d" metalness={0.5} roughness={0.35} />
+              </mesh>
+            </React.Fragment>
+          );
+        })}
 
-        {/* Central Elevator & Stairwell Core Lobby */}
-        <mesh position={[0, tower.pilotisHeight / 2, -0.4]} castShadow receiveShadow>
-          <boxGeometry args={[8.8, tower.pilotisHeight - 0.15, 7.6]} />
+        {/* Central Elevator & Scissor-Stairwell Core Lobby (45° rotated in 4-7单元, orthogonal in 1-3 & 8单元!) */}
+        <mesh
+          position={[tower.coreSpec.pos[0], tower.pilotisHeight / 2, tower.coreSpec.pos[1]]}
+          rotation={[0, tower.coreSpec.rotY, 0]}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry
+            args={[tower.coreSpec.size[0], tower.pilotisHeight - 0.15, tower.coreSpec.size[1]]}
+          />
           <meshStandardMaterial
             color={stoneColor}
             emissive="#ffba5c"
-            emissiveIntensity={0.06 + 0.28 * lampFactor}
+            emissiveIntensity={0.08 + 0.3 * lampFactor}
             roughness={0.38}
           />
         </mesh>
@@ -430,105 +515,69 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           </group>
         ))}
 
-        {/* Smooth Rounded-Corner Cream-Travertine Stone 1F Columns (exact match to Photo 08 & Photo 14!) */}
-        {[
-          [-13.8, -10.8],
-          [-13.8, 0],
-          [-13.8, 10.8],
-          [-5.6, 11.4],
-          [5.6, 11.4],
-          [13.8, 10.8],
-          [13.8, 0],
-          [13.8, -10.8],
-          [-6.2, -10.8],
-          [6.2, -10.8],
-        ].map(([px, pz], idx) => (
-          <mesh key={idx} position={[px, tower.pilotisHeight / 2, pz]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.82, 0.84, tower.pilotisHeight, 16]} />
-            <meshStandardMaterial color={stoneColor} roughness={0.44} metalness={0.08} />
-          </mesh>
-        ))}
+        {/* Smooth Rounded Cream-Travertine Stone 1F Pilotis Columns placed under every wing corner */}
+        {APT_CODES.map((code) => {
+          const blk = tower.apartments[code].wingBlock;
+          const cx = blk.pos[0] + (blk.pos[0] >= 0 ? blk.size[0] * 0.34 : -blk.size[0] * 0.34);
+          const cz = blk.pos[1] + (blk.pos[1] >= 0 ? blk.size[1] * 0.34 : -blk.size[1] * 0.34);
+          return (
+            <mesh
+              key={`col-${code}`}
+              position={[cx, tower.pilotisHeight / 2, cz]}
+              castShadow
+              receiveShadow
+            >
+              <cylinderGeometry args={[0.74, 0.78, tower.pilotisHeight - 0.2, 14]} />
+              <meshStandardMaterial color={stoneColor} roughness={0.44} metalness={0.08} />
+            </mesh>
+          );
+        })}
 
-        {/* Protruding Unit Entrance Vestibule (`新增大堂`) with Beveled Champagne-Bronze Marquee (Photo 08 bottom-left!) */}
+        {/* Protruding Unit Entrance Vestibule (新增大堂) */}
         <group position={lobbyTransform.pos} rotation={[0, lobbyTransform.rot, 0]}>
           <mesh position={[0, tower.pilotisHeight - 0.36, 2.0]} castShadow>
-            <boxGeometry args={[10.4, 0.34, 5.6]} />
+            <boxGeometry args={[9.6, 0.34, 5.2]} />
             <meshStandardMaterial color="#8f7e6d" metalness={0.55} roughness={0.32} />
           </mesh>
-          <mesh position={[0, tower.pilotisHeight - 0.56, 1.8]}>
-            <boxGeometry args={[9.8, 0.14, 5.1]} />
-            <meshStandardMaterial color="#e6ded2" roughness={0.4} />
-          </mesh>
-          {/* Rounded Cream-Stone Entrance Piers + Barrier-Free Ramp */}
-          {[-3.4, 3.4].map((lx, li) => (
-            <mesh key={li} position={[lx, (tower.pilotisHeight - 0.5) / 2, 1.2]} castShadow>
-              <cylinderGeometry args={[0.72, 0.72, tower.pilotisHeight - 0.5, 16]} />
-              <meshStandardMaterial color={stoneColor} roughness={0.42} />
-            </mesh>
-          ))}
           <mesh position={[0, (tower.pilotisHeight - 0.7) / 2 + 0.3, 0.8]} castShadow>
-            <boxGeometry args={[6.2, tower.pilotisHeight - 0.9, 2.8]} />
+            <boxGeometry args={[5.8, tower.pilotisHeight - 0.9, 2.6]} />
             <meshPhysicalMaterial
               color="#a8c0d4"
               emissive="#ffc266"
               emissiveIntensity={0.16 + 1.15 * lampFactor}
-              roughness={0.08}
-              metalness={0.18}
+              roughness={0.16}
+              metalness={0.16}
               transparent
-              opacity={0.8}
+              depthWrite={false}
+              opacity={0.78}
             />
           </mesh>
         </group>
-
-        {/* Double-Tier Rounded-Corner Champagne-Bronze Podium Bullnose Overhang at 1F->2F (Photo 14!) */}
-        {[-10.2, 10.2].map((wx, wi) => (
-          <React.Fragment key={wi}>
-            <mesh
-              geometry={roundedCorniceGeo}
-              position={[wx, tower.pilotisHeight - 0.12, -0.3]}
-              scale={[1.03, 1.25, 1.02]}
-              castShadow
-            >
-              <meshStandardMaterial color="#968473" metalness={0.48} roughness={0.36} />
-            </mesh>
-            <mesh
-              geometry={roundedCorniceGeo}
-              position={[wx, tower.pilotisHeight + 0.24, -0.3]}
-              scale={[1.01, 0.95, 1.01]}
-              castShadow
-            >
-              <meshStandardMaterial color="#a89684" metalness={0.45} roughness={0.38} />
-            </mesh>
-          </React.Fragment>
-        ))}
       </group>
 
-      {/* ================= 2F..Top 住宅主体 (圆弧阶梯腰线 + 窗间百叶 + 悬挑玻璃阳台!) ================= */}
+      {/* ================= 2F..Top 住宅主体（工字双翼 / 45°斜向十字四翼风车 / 8单元错位四翼风车 + 16F/17F避难层 + 凸窗 + VRV百叶机位） ================= */}
       <group
         onClick={handleClick}
         onPointerMove={handlePointerMove}
         onPointerOut={handlePointerOut}
       >
-        {/* Central Elevator & Stairwell Core Spine */}
-        <mesh position={[0, bodyCenterY + 1.6, -0.4]} castShadow receiveShadow>
-          <boxGeometry args={[9.2, bodyHeight + 3.2, 7.6]} />
+        {/* Central Elevator & Stairwell Core Spine (45°-diamond on Units 4-7, orthogonal on Units 1-3 & 8!) */}
+        <mesh
+          position={[tower.coreSpec.pos[0], bodyCenterY + 1.1, tower.coreSpec.pos[1]]}
+          rotation={[0, tower.coreSpec.rotY, 0]}
+          castShadow
+          receiveShadow
+        >
+          <boxGeometry
+            args={[tower.coreSpec.size[0], bodyHeight + 2.2, tower.coreSpec.size[1]]}
+          />
           <meshStandardMaterial color={stoneColor} roughness={0.62} />
         </mesh>
 
-        {Array.from({ length: Math.floor(residentialFloors / 2) }).map((_, bi) => (
-          <mesh
-            key={bi}
-            position={[0, tower.pilotisHeight + (bi * 2 + 1) * tower.floorHeight, 4.8]}
-          >
-            <boxGeometry args={[3.4, 0.28, 1.4]} />
-            <meshStandardMaterial color="#434b54" metalness={0.45} roughness={0.45} />
-          </mesh>
-        ))}
-
-        {/* 8 Apartment Wing Volumes */}
+        {/* 8 Official CAD Apartment Wing Volumes (01..08) */}
         {APT_CODES.map((code) => {
-          const blk = WING_BLOCKS[code];
           const aptSpec = tower.apartments[code];
+          const blk = aptSpec.wingBlock;
           return (
             <group key={code} position={[blk.pos[0], bodyCenterY, blk.pos[1]]}>
               <mesh castShadow receiveShadow>
@@ -547,32 +596,45 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                 />
               </mesh>
 
-              {/* Rounded Champagne-Taupe Corner Pilasters & Vertical Bronze S-Step Trim */}
+              {/* Champagne-Taupe Vertical Corner Pilasters & Sunshade Fins (《售房说明书》P72 第2(3)条 竖向遮阳板!) */}
               <mesh
                 position={[
-                  blk.pos[0] < 0 ? -blk.size[0] / 2 - 0.14 : blk.size[0] / 2 + 0.14,
+                  blk.pos[0] < 0 ? -blk.size[0] / 2 - 0.12 : blk.size[0] / 2 + 0.12,
                   0,
-                  blk.pos[1] > 0 ? blk.size[1] * 0.26 : -blk.size[1] * 0.26,
+                  blk.pos[1] >= 0 ? blk.size[1] * 0.28 : -blk.size[1] * 0.28,
                 ]}
                 castShadow
               >
-                <boxGeometry args={[0.38, bodyHeight, 2.2]} />
+                <boxGeometry args={[0.32, bodyHeight, 1.85]} />
                 <meshStandardMaterial color={stoneColor} roughness={0.52} />
-              </mesh>
-              <mesh
-                position={[
-                  blk.pos[0] < 0 ? -blk.size[0] / 2 - 0.34 : blk.size[0] / 2 + 0.34,
-                  0,
-                  blk.pos[1] > 0 ? blk.size[1] * 0.26 - 1.1 : -blk.size[1] * 0.26 + 1.1,
-                ]}
-              >
-                <boxGeometry args={[0.12, bodyHeight, 0.18]} />
-                <meshStandardMaterial color="#8f7e6d" metalness={0.5} roughness={0.36} />
               </mesh>
             </group>
           );
         })}
 
+        {/* Official Refuge Floor (16F on Units 1-2; 17F on Units 4-8) Continuous Dark-Bronze Ventilation Louver Ring */}
+        {refugeY !== null &&
+          APT_CODES.map((code) => {
+            const blk = tower.apartments[code].wingBlock;
+            return (
+              <mesh
+                key={`refuge-${code}`}
+                position={[blk.pos[0], refugeY, blk.pos[1]]}
+                castShadow
+              >
+                <boxGeometry
+                  args={[blk.size[0] + 0.24, tower.floorHeight - 0.32, blk.size[1] + 0.24]}
+                />
+                <meshStandardMaterial
+                  color={isNight ? '#262b32' : '#4a4642'}
+                  metalness={0.42}
+                  roughness={0.48}
+                />
+              </mesh>
+            );
+          })}
+
+        {/* Instanced Intermediate Floor Slabs */}
         <instancedMesh
           ref={slabInstRef}
           args={[undefined, undefined, slabMatrices.length]}
@@ -583,15 +645,18 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           <meshStandardMaterial color={slabColor} roughness={0.54} />
         </instancedMesh>
 
+        {/* Instanced Every-3-Floor Stepped Champagne-Bronze Cornices & Refuge Overhangs */}
         <instancedMesh
           ref={steppedCorniceInstRef}
-          args={[roundedCorniceGeo, undefined, steppedCorniceMatrices.length]}
+          args={[undefined, undefined, steppedCorniceMatrices.length]}
           castShadow
           receiveShadow
         >
+          <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color={corniceColor} metalness={0.46} roughness={0.36} />
         </instancedMesh>
 
+        {/* Instanced Cantilevered Balcony Decks */}
         <instancedMesh
           ref={balconyDeckInstRef}
           args={[undefined, undefined, deckMatrices.length]}
@@ -619,174 +684,209 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
             clearcoat={0.5}
           />
         </instancedMesh>
+
+        {/* Instanced Official CAD Bedroom Bay Windows (飘窗/凸窗) */}
+        <instancedMesh
+          ref={bayWindowInstRef}
+          args={[undefined, undefined, Math.max(1, bayWindowMatrices.length)]}
+          castShadow
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial
+            color={isNight ? '#3c5064' : '#6c8aa3'}
+            metalness={0.28}
+            roughness={0.24}
+          />
+        </instancedMesh>
+
+        {/* Instanced VRV Multi-Split AC Outdoor Louver Platforms (多联机百叶机位) */}
+        <instancedMesh
+          ref={vrvLouverInstRef}
+          args={[undefined, undefined, Math.max(1, vrvLouverMatrices.length)]}
+          castShadow
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial
+            color={isNight ? '#383430' : '#6e645a'}
+            metalness={0.42}
+            roughness={0.52}
+          />
+        </instancedMesh>
       </group>
 
-      {/* ================= 实拍同款双翼对称天空蓝玻璃塔冠 + 中央透空连梁 + 高区发光「熙府」点阵标识 (Photos 01, 05, 09, 13!) ================= */}
+      {/* ================= 形态定制屋顶天空蓝玻璃塔冠 + 发光冠冕框 + 航空障碍灯 +「熙府」点阵标识 ================= */}
       <group position={[0, roofBaseY, 0]}>
-        {[-10.2, 10.2].map((wx, wi) => (
-          <mesh key={`parapet-${wi}`} position={[wx, 0.55, 0.3]} castShadow>
-            <boxGeometry args={[11.2, 1.1, 24.6]} />
-            <meshStandardMaterial color={stoneColor} roughness={0.55} />
-          </mesh>
-        ))}
+        {/* Rooftop Parapet following every apartment wing */}
+        {APT_CODES.map((code) => {
+          const blk = tower.apartments[code].wingBlock;
+          return (
+            <mesh
+              key={`parapet-${code}`}
+              position={[blk.pos[0], 0.52, blk.pos[1]]}
+              castShadow
+            >
+              <boxGeometry args={[blk.size[0] + 0.15, 1.04, blk.size[1] + 0.15]} />
+              <meshStandardMaterial color={stoneColor} roughness={0.55} />
+            </mesh>
+          );
+        })}
 
-        {/* Twin Symmetrical Sky-Blue Glass Wing Crowns */}
-        {[-10.2, 10.2].map((wx, wi) => (
-          <group key={wi} position={[wx, 2.95, 0.8]}>
+        {/* Morphology-Matched Sky-Blue Glass Wing Crowns */}
+        {crownWings.map((cw, wi) => {
+          const [w, h, d] = cw.size;
+          return (
+            <group key={wi} position={cw.pos}>
+              <mesh castShadow>
+                <boxGeometry args={[w, h, d]} />
+                <meshPhysicalMaterial
+                  color={crownGlassColor}
+                  roughness={0.14}
+                  metalness={0.34}
+                  envMapIntensity={1.25}
+                  clearcoat={0.85}
+                />
+              </mesh>
+              {/* 4-Edge Hollow Perimeter Champagne-Gold Glowing Top Crown Frame */}
+              <mesh position={[0, h / 2 + 0.12, d / 2 + 0.05]}>
+                <boxGeometry args={[w + 0.3, 0.28, 0.28]} />
+                <meshStandardMaterial
+                  color="#ffe4bd"
+                  emissive="#ffb142"
+                  emissiveIntensity={2.15 * lampFactor}
+                />
+              </mesh>
+              <mesh position={[0, h / 2 + 0.12, -d / 2 - 0.05]}>
+                <boxGeometry args={[w + 0.3, 0.28, 0.28]} />
+                <meshStandardMaterial
+                  color="#ffe4bd"
+                  emissive="#ffb142"
+                  emissiveIntensity={2.15 * lampFactor}
+                />
+              </mesh>
+              <mesh position={[-w / 2 - 0.05, h / 2 + 0.12, 0]}>
+                <boxGeometry args={[0.28, 0.28, d + 0.3]} />
+                <meshStandardMaterial
+                  color="#ffe4bd"
+                  emissive="#ffb142"
+                  emissiveIntensity={2.15 * lampFactor}
+                />
+              </mesh>
+              <mesh position={[w / 2 + 0.05, h / 2 + 0.12, 0]}>
+                <boxGeometry args={[0.28, 0.28, d + 0.3]} />
+                <meshStandardMaterial
+                  color="#ffe4bd"
+                  emissive="#ffb142"
+                  emissiveIntensity={2.15 * lampFactor}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
+        {/* Open-Sky Central Louvered Tie-Beam for H-Wing Towers (Units 1-3) */}
+        {tower.towerShape === 'h-wing' && (
+          <group position={[0, 4.25, 6.2]}>
             <mesh castShadow>
-              <boxGeometry args={[10.4, 3.8, 17.6]} />
-              <meshPhysicalMaterial
-                color={crownGlassColor}
-                roughness={0.07}
-                metalness={0.36}
-                envMapIntensity={1.65}
-                clearcoat={1}
-              />
-            </mesh>
-            {/* 4-Edge Hollow Perimeter Champagne-Gold Glowing Top Crown Frame */}
-            <mesh position={[0, 2.02, 8.85]}>
-              <boxGeometry args={[10.7, 0.3, 0.32]} />
+              <boxGeometry args={[9.4, 0.85, 1.2]} />
               <meshStandardMaterial
-                color="#ffe4bd"
+                color={stoneColor}
                 emissive="#ffb142"
-                emissiveIntensity={2.2 * lampFactor}
+                emissiveIntensity={0.65 * lampFactor}
+                roughness={0.48}
               />
             </mesh>
-            <mesh position={[0, 2.02, -8.85]}>
-              <boxGeometry args={[10.7, 0.3, 0.32]} />
-              <meshStandardMaterial
-                color="#ffe4bd"
-                emissive="#ffb142"
-                emissiveIntensity={2.2 * lampFactor}
-              />
-            </mesh>
-            <mesh position={[-5.25, 2.02, 0]}>
-              <boxGeometry args={[0.32, 0.3, 17.9]} />
-              <meshStandardMaterial
-                color="#ffe4bd"
-                emissive="#ffb142"
-                emissiveIntensity={2.2 * lampFactor}
-              />
-            </mesh>
-            <mesh position={[5.25, 2.02, 0]}>
-              <boxGeometry args={[0.32, 0.3, 17.9]} />
-              <meshStandardMaterial
-                color="#ffe4bd"
-                emissive="#ffb142"
-                emissiveIntensity={2.2 * lampFactor}
-              />
-            </mesh>
-            {/* Vertical Fin Mullions across Glass Crown */}
-            {[-3.6, -1.8, 0, 1.8, 3.6].map((lx, li) => (
-              <React.Fragment key={li}>
-                <mesh position={[lx, 0, 8.86]}>
-                  <boxGeometry args={[0.18, 3.8, 0.18]} />
-                  <meshStandardMaterial
-                    color="#c7b8a3"
-                    emissive="#ffba4d"
-                    emissiveIntensity={1.8 * lampFactor}
-                  />
-                </mesh>
-                <mesh position={[lx, 0, -8.86]}>
-                  <boxGeometry args={[0.18, 3.8, 0.18]} />
-                  <meshStandardMaterial
-                    color="#c7b8a3"
-                    emissive="#ffba4d"
-                    emissiveIntensity={1.8 * lampFactor}
-                  />
-                </mesh>
-              </React.Fragment>
-            ))}
           </group>
-        ))}
-
-        {/* Open-Sky Central Louvered Tie-Beam */}
-        <group position={[0, 4.35, 6.2]}>
-          <mesh castShadow>
-            <boxGeometry args={[10.2, 0.85, 1.2]} />
-            <meshStandardMaterial
-              color={stoneColor}
-              emissive="#ffb142"
-              emissiveIntensity={0.65 * lampFactor}
-              roughness={0.48}
-            />
-          </mesh>
-          {[-3.2, -1.6, 0, 1.6, 3.2].map((bx, bi) => (
-            <mesh key={bi} position={[bx, -0.85, 0]}>
-              <boxGeometry args={[0.16, 1.1, 0.3]} />
-              <meshStandardMaterial
-                color="#b8aa96"
-                emissive="#ffba4d"
-                emissiveIntensity={1.6 * lampFactor}
-              />
-            </mesh>
-          ))}
-        </group>
+        )}
 
         {/* Illuminated High-Zone LED Dot-Matrix "熙府" Skyline Emblem */}
         {(tower.unitNumber === 1 || tower.unitNumber === 8 || tower.unitNumber === 4) && (
-          <>
-            <mesh position={[12.8, -4.8, 12.16]}>
-              <planeGeometry args={[3.6, 7.2]} />
-              <meshStandardMaterial
-                map={xifuLedTex}
-                emissiveMap={xifuLedTex}
-                emissive={new THREE.Color('#fff2d1')}
-                emissiveIntensity={0.35 + 2.15 * lampFactor}
-                transparent
-              />
-            </mesh>
-            <mesh position={[15.55, -4.8, 7.6]} rotation={[0, Math.PI / 2, 0]}>
-              <planeGeometry args={[3.6, 7.2]} />
-              <meshStandardMaterial
-                map={xifuLedTex}
-                emissiveMap={xifuLedTex}
-                emissive={new THREE.Color('#fff2d1')}
-                emissiveIntensity={0.35 + 2.15 * lampFactor}
-                transparent
-              />
-            </mesh>
-          </>
+          <mesh
+            position={
+              tower.towerShape === 'h-wing'
+                ? [10.6, -4.8, 14.3]
+                : tower.towerShape === 'pinwheel-45'
+                ? [4.2, -4.8, 19.2]
+                : [4.4, -4.8, 17.5]
+            }
+          >
+            <planeGeometry args={[3.5, 7.0]} />
+            <meshStandardMaterial
+              map={xifuLedTex}
+              emissiveMap={xifuLedTex}
+              emissive={new THREE.Color('#fff2d1')}
+              emissiveIntensity={0.35 + 2.15 * lampFactor}
+              transparent
+              depthWrite={false}
+            />
+          </mesh>
         )}
 
-        {lampFactor > 0.4 && tower.totalFloors >= 35 && (
-          <mesh position={[-10.2, 5.4, 0.8]}>
-            <sphereGeometry args={[0.22, 10, 10]} />
+        {/* Rooftop Red Aviation Obstacle Beacon Lights (《售房说明书》P72 第2(6)条 航空障碍灯!) */}
+        {lampFactor > 0.35 && (
+          <mesh position={[0, 5.2, 0]}>
+            <sphereGeometry args={[0.24, 10, 10]} />
             <meshBasicMaterial color="#ff4238" />
           </mesh>
         )}
       </group>
 
-      {/* Full-Height Warm-Gold Vertical LED Architectural Strips (smooth ramp via lampFactor!) */}
+      {/* Full-Height Warm-Gold Vertical LED Architectural Strips on Salient Wing Corners */}
       {ledStripCorners.map(([lx, lz], idx) => (
-        <mesh key={idx} position={[lx, bodyCenterY + 2.1, lz]}>
-          <boxGeometry args={[0.22, bodyHeight + 4.4, 0.22]} />
+        <mesh key={idx} position={[lx, bodyCenterY + 2.0, lz]}>
+          <boxGeometry args={[0.22, bodyHeight + 4.2, 0.22]} />
           <meshStandardMaterial
             color="#d8cab8"
             emissive="#ffab38"
-            emissiveIntensity={2.25 * lampFactor}
+            emissiveIntensity={2.2 * lampFactor}
             roughness={0.3}
           />
         </mesh>
       ))}
 
-      {/* 3D Highlight Box */}
+      {/* 3D Interactive Selection / Hover Highlight */}
       {activeHighlight && (
         <group>
           {activeHighlight.floor === 1 ? (
-            <mesh position={[0, tower.pilotisHeight / 2, 0.2]}>
-              <boxGeometry args={[32.8, tower.pilotisHeight + 0.35, 27.6]} />
+            <mesh position={[plinthBounds.cx, tower.pilotisHeight / 2, plinthBounds.cz]}>
+              <boxGeometry
+                args={[plinthBounds.w + 1.4, tower.pilotisHeight + 0.35, plinthBounds.d + 1.4]}
+              />
               <meshStandardMaterial
                 color={activeHighlight.isSelected ? '#f5c773' : '#6fdcbf'}
                 emissive={activeHighlight.isSelected ? '#ffb84d' : '#40c9a7'}
                 emissiveIntensity={1.4}
                 transparent
-                opacity={activeHighlight.isSelected ? 0.32 : 0.18}
+                depthWrite={false}
+                opacity={activeHighlight.isSelected ? 0.3 : 0.18}
               />
             </mesh>
+          ) : tower.refugeFloor === activeHighlight.floor ? (
+            /* Refuge Floor Whole-Ring Highlight */
+            <group>
+              {APT_CODES.map((code) => {
+                const blk = tower.apartments[code].wingBlock;
+                const fy =
+                  tower.pilotisHeight + (activeHighlight.floor - 1.5) * tower.floorHeight;
+                return (
+                  <mesh key={`hl-ref-${code}`} position={[blk.pos[0], fy, blk.pos[1]]}>
+                    <boxGeometry
+                      args={[blk.size[0] + 0.9, tower.floorHeight + 0.3, blk.size[1] + 0.9]}
+                    />
+                    <meshStandardMaterial
+                      color="#ff9b54"
+                      emissive="#ff7b29"
+                      emissiveIntensity={1.8}
+                      transparent
+                      depthWrite={false}
+                      opacity={0.44}
+                    />
+                  </mesh>
+                );
+              })}
+            </group>
           ) : (
             (() => {
-              const blk = WING_BLOCKS[activeHighlight.apt];
+              const blk = tower.apartments[activeHighlight.apt].wingBlock;
               const fy =
                 tower.pilotisHeight + (activeHighlight.floor - 1.5) * tower.floorHeight;
               return (
@@ -800,6 +900,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                       emissive={activeHighlight.isSelected ? '#ffb647' : '#3ec9a7'}
                       emissiveIntensity={2.1}
                       transparent
+                      depthWrite={false}
                       opacity={activeHighlight.isSelected ? 0.56 : 0.34}
                     />
                   </mesh>
@@ -811,11 +912,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
       )}
 
       {showLabels && (
-        <Html
-          position={[0, roofBaseY + 9.5, 0]}
-          center
-          zIndexRange={[10, 0]}
-        >
+        <Html position={[0, roofBaseY + 9.2, 0]} center zIndexRange={[10, 0]}>
           <button
             type="button"
             className={`tower-badge ${isTowerSelected ? 'tower-badge-active' : ''}`}

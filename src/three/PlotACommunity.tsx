@@ -249,7 +249,9 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
       if (!insideParcel(tx, tz)) continue;
 
       const nearTower = TOWER_UNITS.some(
-        (u) => Math.hypot(tx - u.position[0], tz - u.position[1]) < 22.0
+        (u) =>
+          Math.hypot(tx - u.position[0], tz - u.position[1]) <
+          (u.towerShape === 'h-wing' ? 20.5 : 24.5)
       );
       if (nearTower) continue;
 

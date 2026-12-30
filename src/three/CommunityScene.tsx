@@ -30,17 +30,6 @@ interface CameraRigProps {
   unitSelection: UnitSelection | null;
 }
 
-const BALCONY_OFFSETS: Record<string, [number, number]> = {
-  '01': [-10.0, -13.35],
-  '02': [-16.25, -0.8],
-  '03': [-11.2, 12.48],
-  '04': [-4.5, 13.68],
-  '05': [4.5, 13.68],
-  '06': [11.2, 12.48],
-  '07': [16.25, -0.8],
-  '08': [10.0, -13.35],
-};
-
 const CameraRig: React.FC<CameraRigProps> = ({ cameraGoal, balconyMode, unitSelection }) => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera, gl } = useThree();
@@ -93,7 +82,7 @@ const CameraRig: React.FC<CameraRigProps> = ({ cameraGoal, balconyMode, unitSele
 
     const cos = Math.cos(tower.rotationY);
     const sin = Math.sin(tower.rotationY);
-    const bOff = BALCONY_OFFSETS[unitSelection.apartmentCode] || apt.localOffset;
+    const bOff = apt.wingBlock.balconyOffset;
     const lx = bOff[0] + apt.localViewNormal[0] * 0.65;
     const lz = bOff[1] + apt.localViewNormal[1] * 0.65;
     const wx = tower.position[0] + lx * cos + lz * sin;
