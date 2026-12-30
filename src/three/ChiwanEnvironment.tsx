@@ -14,6 +14,7 @@ import {
 import { FacilityPOI } from '../data/communityData';
 import { ChiwanSportsPark } from './ChiwanSportsPark';
 import { LivingOceanWater } from './LivingOceanWater';
+import { RealisticTrafficMetroAndBirds } from './RealisticTrafficMetroAndBirds';
 import { sampleChiwanMountainHeight } from './solarAndTerrain';
 
 interface ChiwanEnvironmentProps {
@@ -40,10 +41,6 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
   selectedFacilityId,
   onSelectFacility,
 }) => {
-  const trainRef = useRef<THREE.Group>(null);
-  const carsEastRef = useRef<THREE.Group>(null);
-  const carsWestRef = useRef<THREE.Group>(null);
-
   const mountainDetailTex = useMemo(() => getMountainDetailTexture(), []);
   const seaNormalTex = useMemo(() => {
     const t = getWaterNormalTexture().clone();
@@ -203,15 +200,6 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     seaNormalTex.offset.set(t * 0.011, t * 0.007);
-    if (trainRef.current) {
-      trainRef.current.position.x = ((t * 28) % 640) - 240;
-    }
-    if (carsEastRef.current) {
-      carsEastRef.current.position.x = ((t * 18) % 520) - 260;
-    }
-    if (carsWestRef.current) {
-      carsWestRef.current.position.x = 260 - ((t * 16) % 520);
-    }
   });
 
   // South Coastal Lawn Trees across Chiwan Rd so the southern open land looks lush & natural!
@@ -641,41 +629,6 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
         </mesh>
 
-        <group position={[35, 0.65, 128]} rotation={[0, 0.11, 0]}>
-          <group ref={carsEastRef}>
-            {[-90, 25, 145].map((cx, ci) => (
-              <group key={ci} position={[cx, 0, 4.2]}>
-                <mesh castShadow>
-                  <boxGeometry args={[4.4, 1.35, 1.9]} />
-                  <meshStandardMaterial color={ci === 1 ? '#e3e7ed' : '#3a4654'} metalness={0.5} roughness={0.3} />
-                </mesh>
-                {isNight && (
-                  <mesh position={[2.3, 0, 0]}>
-                    <boxGeometry args={[0.3, 0.4, 1.5]} />
-                    <meshBasicMaterial color="#fff3cc" />
-                  </mesh>
-                )}
-              </group>
-            ))}
-          </group>
-          <group ref={carsWestRef}>
-            {[-120, 10, 160].map((cx, ci) => (
-              <group key={ci} position={[cx, 0, -4.2]}>
-                <mesh castShadow>
-                  <boxGeometry args={[4.4, 1.35, 1.9]} />
-                  <meshStandardMaterial color={ci === 0 ? '#8c3b32' : '#cfd6de'} metalness={0.5} roughness={0.3} />
-                </mesh>
-                {isNight && (
-                  <mesh position={[2.3, 0, 0]}>
-                    <boxGeometry args={[0.3, 0.4, 1.5]} />
-                    <meshBasicMaterial color="#ff4a3d" />
-                  </mesh>
-                )}
-              </group>
-            ))}
-          </group>
-        </group>
-
         {/* 威武路 (Weiwu Road — strictly NORTHWEST outside Plot A red-line, linking Yingpan Rd north end (-186,-22) to (+32,-162)!) */}
         <mesh rotation={[-Math.PI / 2, 0, 0.5709]} position={[-77, 0.26, -92]} receiveShadow>
           <planeGeometry args={[260, 13.5]} />
@@ -815,31 +768,16 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
             />
           </mesh>
         </group>
-
-        {/* Underground Line 12 Track Alignment & Animated Shuttle */}
-        <group position={[192, 0, 118]} rotation={[0, 0.11, 0]}>
-          <mesh position={[40, 0.16, 8]} rotation={[-Math.PI / 2, 0, 0]}>
-            <planeGeometry args={[540, 3.2]} />
-            <meshBasicMaterial
-              color="#9670d6"
-              transparent
-              opacity={selectedFacilityId === 'zuopaotai-metro' ? 0.65 : isNight ? 0.36 : 0.16}
-            />
-          </mesh>
-          <group ref={trainRef} position={[0, 0.45, 8]}>
-            <mesh>
-              <boxGeometry args={[42, 0.6, 2.4]} />
-              <meshStandardMaterial
-                color="#c4a3ff"
-                emissive="#a678f5"
-                emissiveIntensity={isNight ? 2.2 : 0.7}
-                transparent
-                opacity={0.8}
-              />
-            </mesh>
-          </group>
-        </group>
       </group>
+
+      {/* ================= 厂家级仿真多车型车流 + 12号线左炮台东首发6节列车(自西向东) + 海面海鸥与赤湾山盘旋飞鸟 ================= */}
+      <RealisticTrafficMetroAndBirds
+        isNight={isNight}
+        lampFactor={lampFactor}
+        showLabels={showLabels}
+        selectedFacilityId={selectedFacilityId}
+        onSelectFacility={onSelectFacility}
+      />
 
       {/* ================= 深圳市蛇口育才教育集团 · 育才求真学校 (Photos 06, 10, 11, 12 实景深度重建!) ================= */}
       <group
