@@ -1,4 +1,6 @@
 node_modules/
+dist/
+references/
 .git/
 .gitignore
 .env
@@ -6,4 +8,3 @@ node_modules/
 *.log
 .impeccable/review/
 .impeccable/mocks/
-references/shentie-xifu-plot-a/08-chiwan-sports-mountain-park-concept.pdf

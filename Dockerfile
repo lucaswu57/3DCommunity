@@ -13,6 +13,5 @@ COPY package*.json ./
 RUN npm install --omit=dev && npm cache clean --force
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server.mjs ./server.mjs
-COPY --from=builder /app/references ./references
 EXPOSE 8080
 CMD ["node", "server.mjs"]
