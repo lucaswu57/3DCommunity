@@ -38,8 +38,8 @@ function sampleMountainHeight(x: number, z: number): number {
       ? Math.sin((Math.min(1, Math.max(0, (x + 120) / 80)) * Math.PI) / 2) *
         Math.sin((Math.min(1, Math.max(0, (530 - x) / 80)) * Math.PI) / 2)
       : 0;
-  const excavatedToeZ = -174 - Math.max(0, x - 260) * 0.05;
-  const boundaryZ = naturalToeZ * (1 - inParkPocket) + Math.min(naturalToeZ, excavatedToeZ) * inParkPocket;
+  const excavatedToeZ = -176 - Math.max(0, x - 320) * 0.04;
+  const boundaryZ = naturalToeZ * (1 - inParkPocket) + excavatedToeZ * inParkPocket;
 
   const distNorth = boundaryZ - z;
   if (distNorth <= 0) return 0;
@@ -143,6 +143,8 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
       if (h > 4.5 && h < 165 && vx > -480 && vx < 480 && vz > -560 && rnd() < 0.45) {
         const jx = vx + (rnd() - 0.5) * 8;
         const jz = vz + (rnd() - 0.5) * 8;
+        // Keep the 600m cliff hiking switchback corridor (x in [125..338], z in [-460..-168]) lightly thinned so trees frame rather than block the plank walk!
+        if (jx > 124 && jx < 338 && jz > -462 && jz < -166 && rnd() < 0.62) continue;
         const jh = sampleMountainHeight(jx, jz);
         if (jh > 4.0) {
           const sc = 0.65 + rnd() * 0.65;
@@ -255,15 +257,24 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
     []
   );
 
+  // Realistic East TOD Plots matching 03-official-road-names-tod-master-aerial.jpg:
+  // D地块商品房 (5 high-rise towers <=149.15m between Guihang Rd x=342 and Fuyou Rd x=495)
+  // G地块 (2 hillside towers on north elevated podium) + H地块 (3 towers east of Fuyou Rd)
   const eastTodTowers = useMemo(
     () => [
-      { pos: [370, 62, -25] as [number, number, number], size: [28, 124, 26] as [number, number, number], label: 'D地块商品房' },
-      { pos: [412, 68, -42] as [number, number, number], size: [28, 136, 26] as [number, number, number] },
-      { pos: [396, 58, 26] as [number, number, number], size: [28, 116, 26] as [number, number, number] },
-      { pos: [442, 64, 15] as [number, number, number], size: [28, 128, 26] as [number, number, number] },
-      { pos: [485, 70, -75] as [number, number, number], size: [30, 140, 28] as [number, number, number], label: 'G/H地块建筑群' },
-      { pos: [532, 65, -45] as [number, number, number], size: [30, 130, 28] as [number, number, number] },
-      { pos: [515, 56, 12] as [number, number, number], size: [28, 112, 26] as [number, number, number] },
+      // D地块商品房 (5栋超高层商品房 <=149.15m)
+      { pos: [380, 72, -32] as [number, number, number], size: [26, 138, 24] as [number, number, number], label: 'D地块商品房 (5栋)' },
+      { pos: [382, 70, 18] as [number, number, number], size: [26, 134, 24] as [number, number, number] },
+      { pos: [432, 74, -28] as [number, number, number], size: [27, 142, 25] as [number, number, number] },
+      { pos: [436, 72, 26] as [number, number, number], size: [27, 138, 25] as [number, number, number] },
+      { pos: [468, 68, 4] as [number, number, number], size: [26, 130, 24] as [number, number, number] },
+      // G地块 (北侧半山台地 2栋)
+      { pos: [528, 76, -124] as [number, number, number], size: [27, 128, 25] as [number, number, number], label: 'G地块 (半山2栋)' },
+      { pos: [574, 78, -142] as [number, number, number], size: [27, 132, 25] as [number, number, number] },
+      // H地块 (福佑路东侧 3栋)
+      { pos: [548, 68, -28] as [number, number, number], size: [28, 128, 25] as [number, number, number], label: 'H地块商品房 (3栋)' },
+      { pos: [552, 65, 22] as [number, number, number], size: [28, 122, 25] as [number, number, number] },
+      { pos: [596, 70, -8] as [number, number, number], size: [28, 132, 25] as [number, number, number] },
     ],
     []
   );
@@ -304,6 +315,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         <meshStandardMaterial
           map={mountainDetailTex}
           vertexColors
+          side={THREE.DoubleSide}
           roughness={0.86}
           metalness={0.02}
           emissive={selectedFacilityId === 'chiwan-mountain' ? '#1f4d36' : '#000000'}
@@ -397,8 +409,8 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           })}
         </group>
 
-        {/* Neighboring Terracotta-Red Brick Academic Building (`赤湾学校·里仁楼`, Photo 08 right-middle!) */}
-        <group position={[168, 0, -128]} rotation={[0, -0.35, 0]}>
+        {/* Neighboring Academic Campus Building on Shaodi Rd West Sector (`南山二外赤湾学校`, relocated out of Sports Park!) */}
+        <group position={[-235, 0, -86]} rotation={[0, 0.32, 0]}>
           <mesh position={[0, 12, 0]} castShadow receiveShadow>
             <boxGeometry args={[46, 24, 18]} />
             <meshStandardMaterial color={isNight ? '#4f2c26' : '#b35c4d'} roughness={0.68} />
@@ -648,21 +660,39 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
         </mesh>
 
-        {/* 归航路 (Guihang Road — between 育才求真学校 and D地块商品房, Image 03!) */}
-        <mesh rotation={[-Math.PI / 2, 0, -1.35]} position={[342, 0.1, -8]} receiveShadow>
-          <planeGeometry args={[280, 16]} />
+        {/* 归航路 (Guihang Road — connects flush into Sports Park Main Entrance Grand Staircase z=-92, Image 03!) */}
+        <mesh rotation={[-Math.PI / 2, 0, -1.46]} position={[329, 0.12, 4]} receiveShadow>
+          <planeGeometry args={[224, 16]} />
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
         </mesh>
 
-        {/* 南海大道 (Nanhai Avenue — behind 育才求真学校 & depot skylight canopy, Image 03!) */}
-        <mesh rotation={[-Math.PI / 2, 0, 0.14]} position={[285, 0.12, -112]} receiveShadow>
-          <planeGeometry args={[520, 20]} />
-          <meshStandardMaterial map={roadTexMain} roughness={0.8} />
-        </mesh>
+        {/* 南海大道 / 车辆段流线银白网格拱形隔声棚 (Scoped cleanly north of Yucai Qiuzhen School x=[132..306] so Guihang Rd opens directly to Moon Ring, Image 03!) */}
+        <group position={[218, 0.2, -88]} rotation={[0, 0.13, 0]}>
+          <mesh rotation={[0, 0, Math.PI / 2]} scale={[1, 1, 0.42]} castShadow receiveShadow>
+            <cylinderGeometry args={[14.5, 14.5, 176, 20, 1, false, 0, Math.PI]} />
+            <meshPhysicalMaterial
+              color={isNight ? '#58697d' : '#dfe7f0'}
+              roughness={0.26}
+              metalness={0.35}
+              clearcoat={0.7}
+            />
+          </mesh>
+          {Array.from({ length: 15 }).map((_, ri) => (
+            <mesh
+              key={ri}
+              position={[-84 + ri * 12, 0, 0]}
+              rotation={[0, 0, Math.PI / 2]}
+              scale={[1.02, 1, 0.43]}
+            >
+              <cylinderGeometry args={[14.6, 14.6, 0.65, 18, 1, false, 0, Math.PI]} />
+              <meshStandardMaterial color={isNight ? '#8293a6' : '#f5f8fc'} roughness={0.35} />
+            </mesh>
+          ))}
+        </group>
 
-        {/* 福佑路 (Fuyou Road — East of G/H地块, Image 03!) */}
-        <mesh rotation={[-Math.PI / 2, 0, -1.32]} position={[572, 0.1, -16]} receiveShadow>
-          <planeGeometry args={[290, 15]} />
+        {/* 福佑路 (Fuyou Road — cleanly routed between D地块 x<=482 and H地块 x>=534, Image 03!) */}
+        <mesh rotation={[-Math.PI / 2, 0, -1.42]} position={[506, 0.12, 4]} receiveShadow>
+          <planeGeometry args={[260, 15]} />
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
         </mesh>
 
@@ -688,64 +718,103 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         })}
       </group>
 
-      {/* Shenzhen Metro Line 12 — 左炮台东站 */}
+      {/* ================= 深圳地铁 12 号线 · 左炮台东站 (真实 A / B / C 三出口 + 3400㎡ 下沉 TOD 商业广场, Image 03!) ================= */}
       <group
-        position={[192, 0, 118]}
-        rotation={[0, 0.11, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onSelectFacility('zuopaotai-metro');
         }}
       >
-        <mesh position={[-22, 2.4, -4]} castShadow receiveShadow>
-          <boxGeometry args={[16, 4.8, 8.5]} />
-          <meshPhysicalMaterial
-            color={isNight ? '#1f5c50' : '#3a7568'}
-            emissive={isNight ? '#289e78' : '#000000'}
-            emissiveIntensity={isNight ? 0.45 : 0}
-            transparent
-            opacity={0.84}
-            roughness={0.12}
-            metalness={0.3}
-          />
-        </mesh>
-        <mesh position={[-22, 5.05, -4]} castShadow>
-          <boxGeometry args={[18.8, 0.55, 10.6]} />
-          <meshStandardMaterial
-            color="#262e38"
-            emissive={selectedFacilityId === 'zuopaotai-metro' || isNight ? '#2ebd85' : '#000000'}
-            emissiveIntensity={selectedFacilityId === 'zuopaotai-metro' ? 1.4 : 0.65}
-          />
-        </mesh>
-
-        <mesh position={[18, 2.3, 2]} castShadow>
-          <boxGeometry args={[15, 4.6, 8]} />
-          <meshPhysicalMaterial color="#3a7568" transparent opacity={0.8} roughness={0.15} />
-        </mesh>
-        <mesh position={[18, 4.8, 2]}>
-          <boxGeometry args={[17.5, 0.5, 9.8]} />
-          <meshStandardMaterial color="#262e38" />
-        </mesh>
-
-        <mesh position={[-40, 0.16, 12]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[520, 3.2]} />
-          <meshBasicMaterial
-            color="#9670d6"
-            transparent
-            opacity={selectedFacilityId === 'zuopaotai-metro' ? 0.65 : isNight ? 0.36 : 0.16}
-          />
-        </mesh>
-        <group ref={trainRef} position={[0, 0.45, 12]}>
-          <mesh>
-            <boxGeometry args={[42, 0.6, 2.4]} />
-            <meshStandardMaterial
-              color="#c4a3ff"
-              emissive="#a678f5"
-              emissiveIntensity={isNight ? 2.2 : 0.7}
+        {/* A 出口 (西段 · 紧邻深铁熙府A地块东南侧幼儿园/赤湾路北侧) */}
+        <group position={[154, 0, 114]} rotation={[0, 0.11, 0]}>
+          <mesh position={[0, 2.3, 0]} castShadow>
+            <boxGeometry args={[14, 4.6, 7.5]} />
+            <meshPhysicalMaterial
+              color={isNight ? '#1f5c50' : '#3a7568'}
+              emissive={isNight ? '#289e78' : '#000000'}
+              emissiveIntensity={isNight ? 0.5 : 0}
               transparent
-              opacity={0.8}
+              opacity={0.85}
+              roughness={0.12}
             />
           </mesh>
+          <mesh position={[0, 4.8, 0]}>
+            <boxGeometry args={[16.2, 0.5, 9.2]} />
+            <meshStandardMaterial
+              color="#262e38"
+              emissive={selectedFacilityId === 'zuopaotai-metro' || isNight ? '#2ebd85' : '#000000'}
+              emissiveIntensity={selectedFacilityId === 'zuopaotai-metro' ? 1.4 : 0.65}
+            />
+          </mesh>
+        </group>
+
+        {/* B 出口 (中段 · 文忠路北侧 / 育才求真学校南校门前) */}
+        <group position={[258, 0, 103]} rotation={[0, 0.11, 0]}>
+          <mesh position={[0, 2.3, 0]} castShadow>
+            <boxGeometry args={[14, 4.6, 7.5]} />
+            <meshPhysicalMaterial color="#3a7568" transparent opacity={0.84} roughness={0.14} />
+          </mesh>
+          <mesh position={[0, 4.8, 0]}>
+            <boxGeometry args={[16.2, 0.5, 9.2]} />
+            <meshStandardMaterial
+              color="#262e38"
+              emissive={isNight ? '#2ebd85' : '#000000'}
+              emissiveIntensity={0.6}
+            />
+          </mesh>
+        </group>
+
+        {/* C 出口 (东段 · 归航路东侧 + 3400㎡ 下沉式 TOD 商业广场 & 无障碍直梯, Image 03 bottom-right!) */}
+        <group position={[354, 0, 92]} rotation={[0, 0.11, 0]}>
+          {/* Multi-Level White Sunken Commercial Atrium Plaza */}
+          <mesh position={[12, 2.2, -16]} castShadow receiveShadow>
+            <boxGeometry args={[46, 4.4, 32]} />
+            <meshStandardMaterial
+              color={isNight ? '#5c554a' : '#efe9df'}
+              emissive={isNight ? '#ffc266' : '#000000'}
+              emissiveIntensity={isNight ? 0.45 : 0}
+              roughness={0.48}
+            />
+          </mesh>
+          <mesh position={[0, 2.5, 0]} castShadow>
+            <boxGeometry args={[15, 5.0, 8.2]} />
+            <meshPhysicalMaterial color="#3a7568" transparent opacity={0.85} roughness={0.12} />
+          </mesh>
+          {/* Accessible Vertical Glass Elevator Shaft at Exit C */}
+          <mesh position={[10, 3.6, 1.5]} castShadow>
+            <boxGeometry args={[3.4, 7.2, 3.4]} />
+            <meshPhysicalMaterial
+              color={isNight ? '#ffe0a3' : '#9ac4de'}
+              emissive={isNight ? '#ffbe59' : '#000000'}
+              emissiveIntensity={isNight ? 1.1 : 0}
+              transparent
+              opacity={0.82}
+            />
+          </mesh>
+        </group>
+
+        {/* Underground Line 12 Track Alignment & Animated Shuttle */}
+        <group position={[192, 0, 118]} rotation={[0, 0.11, 0]}>
+          <mesh position={[40, 0.16, 8]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[540, 3.2]} />
+            <meshBasicMaterial
+              color="#9670d6"
+              transparent
+              opacity={selectedFacilityId === 'zuopaotai-metro' ? 0.65 : isNight ? 0.36 : 0.16}
+            />
+          </mesh>
+          <group ref={trainRef} position={[0, 0.45, 8]}>
+            <mesh>
+              <boxGeometry args={[42, 0.6, 2.4]} />
+              <meshStandardMaterial
+                color="#c4a3ff"
+                emissive="#a678f5"
+                emissiveIntensity={isNight ? 2.2 : 0.7}
+                transparent
+                opacity={0.8}
+              />
+            </mesh>
+          </group>
         </group>
       </group>
 
@@ -963,14 +1032,37 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         sampleTerrainY={sampleMountainHeight}
       />
 
-      {/* East TOD Context: Sculptural White-Glass 文体中心 (Image 04 bottom-right!) + Windowed D / G / H Plots */}
+      {/* East TOD Context: Separate D-Plot, G-Plot & H-Plot Landscaped Podiums + F-Plot 文体中心 (Zero Road Collisions!) */}
       <group name="east-tod-plots">
-        <mesh position={[450, 3.2, -18]} receiveShadow castShadow>
-          <boxGeometry args={[230, 6.4, 175]} />
-          <meshStandardMaterial color={isNight ? '#242d38' : '#d2cec6'} roughness={0.78} />
+        {/* D地块 Podium (x = 356..488) */}
+        <mesh position={[422, 3.2, -4]} receiveShadow castShadow>
+          <boxGeometry args={[128, 6.4, 136]} />
+          <meshStandardMaterial color={isNight ? '#242d38' : '#d6d1c7'} roughness={0.76} />
         </mesh>
-        {/* Sculptural Multi-Tier Cantilevered White-Glass 文体中心 (Image 04 bottom-right!) */}
-        <group position={[435, 6.4, -76]}>
+        <mesh position={[422, 6.5, -4]}>
+          <boxGeometry args={[120, 0.25, 128]} />
+          <meshStandardMaterial color={isNight ? '#1f452c' : '#589e4b'} roughness={0.85} />
+        </mesh>
+        {/* H地块 Podium East of Fuyou Rd (x = 526..618) */}
+        <mesh position={[572, 3.2, -4]} receiveShadow castShadow>
+          <boxGeometry args={[92, 6.4, 124]} />
+          <meshStandardMaterial color={isNight ? '#242d38' : '#d6d1c7'} roughness={0.76} />
+        </mesh>
+        <mesh position={[572, 6.5, -4]}>
+          <boxGeometry args={[84, 0.25, 116]} />
+          <meshStandardMaterial color={isNight ? '#1f452c' : '#589e4b'} roughness={0.85} />
+        </mesh>
+        {/* G地块 Elevated Hillside Podium (x = 505..600, z = -132) */}
+        <mesh position={[552, 8.0, -134]} receiveShadow castShadow>
+          <boxGeometry args={[94, 16.0, 62]} />
+          <meshStandardMaterial color={isNight ? '#293340' : '#dad5cb'} roughness={0.76} />
+        </mesh>
+        <mesh position={[552, 16.15, -134]}>
+          <boxGeometry args={[88, 0.3, 56]} />
+          <meshStandardMaterial color={isNight ? '#1f452c' : '#5ca34e'} roughness={0.85} />
+        </mesh>
+        {/* Sculptural Multi-Tier Cantilevered White-Glass F地块 文体中心 */}
+        <group position={[448, 6.4, -86]}>
           <mesh position={[0, 4.2, 0]} castShadow>
             <boxGeometry args={[52, 8.4, 38]} />
             <meshPhysicalMaterial color={isNight ? '#354c63' : '#d8e2ec'} roughness={0.16} metalness={0.3} />
@@ -1044,18 +1136,39 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
       {showLabels && (
         <>
           <Html position={[-295, 84, 215]} center zIndexRange={[8, 0]}>
-            <div className="scene-context-chip">左炮台山 & 山顶信号塔</div>
+            <div className="scene-context-chip">赤湾左炮台遗址公园 & 山顶信号塔</div>
+          </Html>
+          <Html position={[-295, 58, 25]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">山语海苑 & 少帝路片区</div>
           </Html>
           <Html position={[118, 285, -690]} center zIndexRange={[8, 0]}>
             <div className="scene-context-chip">前海天际线 · 世茂前海中心</div>
           </Html>
-          <Html position={[192, 14, 124]} center zIndexRange={[8, 0]}>
+          <Html position={[154, 12, 114]} center zIndexRange={[8, 0]}>
             <button
               type="button"
               className="scene-landmark-tag scene-landmark-metro"
               onClick={() => onSelectFacility('zuopaotai-metro')}
             >
-              12号线 · 左炮台东站
+              12号线左炮台东站 · A出口
+            </button>
+          </Html>
+          <Html position={[258, 12, 103]} center zIndexRange={[8, 0]}>
+            <button
+              type="button"
+              className="scene-landmark-tag scene-landmark-metro"
+              onClick={() => onSelectFacility('zuopaotai-metro')}
+            >
+              左炮台东站 · B出口
+            </button>
+          </Html>
+          <Html position={[354, 13, 92]} center zIndexRange={[8, 0]}>
+            <button
+              type="button"
+              className="scene-landmark-tag scene-landmark-metro"
+              onClick={() => onSelectFacility('zuopaotai-metro')}
+            >
+              左炮台东站 · C出口 (商业广场)
             </button>
           </Html>
           <Html position={[252, 32, 14]} center zIndexRange={[8, 0]}>
@@ -1073,16 +1186,16 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <Html position={[-35, 3, 134]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">赤湾路</div>
           </Html>
-          <Html position={[225, 3, 112]} center zIndexRange={[8, 0]}>
+          <Html position={[215, 3, 116]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">文忠路</div>
           </Html>
-          <Html position={[342, 3, 28]} center zIndexRange={[8, 0]}>
+          <Html position={[338, 3, 32]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">归航路</div>
           </Html>
-          <Html position={[275, 8, -112]} center zIndexRange={[8, 0]}>
-            <div className="scene-road-label">南海大道</div>
+          <Html position={[275, 16, -88]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">南海大道 (拱形隔声棚)</div>
           </Html>
-          <Html position={[568, 4, 20]} center zIndexRange={[8, 0]}>
+          <Html position={[506, 4, 24]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">福佑路</div>
           </Html>
           <Html position={[-148, 3, 45]} center zIndexRange={[8, 0]}>

@@ -750,6 +750,25 @@ export const App: React.FC = () => {
                   ))}
                 </ul>
               </div>
+
+              {selectedFacility.id === 'chiwan-mountain' && (
+                <button
+                  type="button"
+                  className="primary-action-btn"
+                  onClick={() => {
+                    setBalconyMode(false);
+                    setActivePresetId('');
+                    setCameraGoal((prev) => ({
+                      position: [216, 212, -434],
+                      target: [148, 16, 125],
+                      key: prev.key + 1,
+                    }));
+                  }}
+                >
+                  <Eye size={15} strokeWidth={1.9} />
+                  <span>登顶 218.3m 文天祥观景台 · 270° 俯瞰山海全城</span>
+                </button>
+              )}
             </div>
           )}
         </aside>

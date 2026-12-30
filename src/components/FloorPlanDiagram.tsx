@@ -36,7 +36,7 @@ export const FloorPlanDiagram: React.FC<FloorPlanDiagramProps> = ({
         <div className="keyplan-card">
           <div className="keyplan-head">
             <span>蝶式标准层（点选户号）</span>
-            <span className="mono-num">2梯8户</span>
+            <span className="mono-num">3梯8户</span>
           </div>
           <svg viewBox="0 0 200 152" className="keyplan-svg" role="img" aria-label="标准层01至08户分布图">
             {/* Compass North Arrow adjusted to tower rotation */}

@@ -127,7 +127,7 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       cols.push([p.x, (p.y + baseH) / 2, p.z, Math.max(1.5, p.y - baseH)]);
     }
 
-    // ⑪ 600m Mountain Cliff Switchback Plank Skywalk (exact zig-zag waypoints matching Page 46!)
+    // ⑪ 600m Mountain Cliff Switchback Plank Skywalk (subdivided every ~8m so it hugs convex ridges cleanly with ZERO terrain clipping!)
     const trailWaypointsXZ: [number, number][] = [
       [252, -172], // ① 登山径入口 ("赤湾山径")
       [308, -188], // East cliff traverse 1 -> Viewing Deck 1
@@ -141,13 +141,8 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       [134, -346], // Switchback 3
       [184, -372], // Switchback 4
       [148, -408], // Upper ridge handmade trail ④
-      [216, -456], // ⑤ 文天祥山顶观景平台 (218.3m Summit Sea-Viewing Deck, Page 53!)
+      [216, -448], // ⑤ 文天祥山顶观景平台 (218.3m Summit Sea-Viewing Deck, Page 53!)
     ];
-
-    const trail3D = trailWaypointsXZ.map(([tx, tz], idx) => {
-      const ty = sampleTerrainY(tx, tz) + (idx < 7 ? 3.8 : 3.2);
-      return new THREE.Vector3(tx, ty, tz);
-    });
 
     const segList: {
       mid: [number, number, number];
@@ -155,33 +150,59 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       rotY: number;
       pitch: number;
       isCliffSection: boolean;
+      pierPos?: [number, number, number];
+      pierH?: number;
     }[] = [];
 
-    for (let i = 0; i < trail3D.length - 1; i++) {
-      const a = trail3D[i];
-      const b = trail3D[i + 1];
-      const diff = b.clone().sub(a);
-      const len = diff.length();
-      const horiz = Math.hypot(diff.x, diff.z);
-      const rotY = Math.atan2(diff.x, diff.z);
-      const pitch = -Math.atan2(diff.y, horiz);
-      const mid = a.clone().add(b).multiplyScalar(0.5);
-      segList.push({
-        mid: [mid.x, mid.y, mid.z],
-        len,
-        rotY,
-        pitch,
-        isCliffSection: i < 6,
-      });
+    const cornerPts3D: THREE.Vector3[] = trailWaypointsXZ.map(([tx, tz], idx) => {
+      const clearance = idx < 7 ? 4.4 : 3.8;
+      return new THREE.Vector3(tx, sampleTerrainY(tx, tz) + clearance, tz);
+    });
+
+    for (let i = 0; i < trailWaypointsXZ.length - 1; i++) {
+      const [ax, az] = trailWaypointsXZ[i];
+      const [bx, bz] = trailWaypointsXZ[i + 1];
+      const totalHoriz = Math.hypot(bx - ax, bz - az);
+      const subSteps = Math.max(1, Math.ceil(totalHoriz / 8.5));
+      const clearance = i < 6 ? 4.4 : 3.8;
+
+      let prevPt = new THREE.Vector3(ax, sampleTerrainY(ax, az) + clearance, az);
+      for (let s = 1; s <= subSteps; s++) {
+        const t = s / subSteps;
+        const nx = ax + (bx - ax) * t;
+        const nz = az + (bz - az) * t;
+        const groundY = sampleTerrainY(nx, nz);
+        const nextPt = new THREE.Vector3(nx, groundY + clearance, nz);
+
+        const diff = nextPt.clone().sub(prevPt);
+        const len = diff.length();
+        const horiz = Math.hypot(diff.x, diff.z);
+        const rotY = Math.atan2(diff.x, diff.z);
+        const pitch = -Math.atan2(diff.y, Math.max(0.01, horiz));
+        const mid = prevPt.clone().add(nextPt).multiplyScalar(0.5);
+        const midGround = sampleTerrainY(mid.x, mid.z);
+        const pierH = Math.max(1.2, mid.y - midGround);
+
+        segList.push({
+          mid: [mid.x, mid.y, mid.z],
+          len,
+          rotY,
+          pitch,
+          isCliffSection: i < 6,
+          pierPos: s % 2 === 1 ? [mid.x, mid.y - pierH / 2, mid.z] : undefined,
+          pierH: s % 2 === 1 ? pierH : undefined,
+        });
+        prevPt = nextPt;
+      }
     }
 
     // 3 Cantilevered Corten-Steel ("仿集装箱压型钢锈板", Page 48 & 49!) Cliff Sea-Viewing Balconies
     const decks = [1, 3, 5].map((wpIdx) => {
-      const p = trail3D[wpIdx];
-      return [p.x, p.y, p.z + 3.6] as [number, number, number];
+      const p = cornerPts3D[wpIdx];
+      return [p.x, p.y, p.z + 3.8] as [number, number, number];
     });
 
-    const peak = trail3D[trail3D.length - 1];
+    const peak = cornerPts3D[cornerPts3D.length - 1];
 
     return {
       bridgeDeckGeo: deckGeo,
@@ -205,15 +226,29 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           onSelectFacility('chiwan-sports-park');
         }}
       >
-        {/* Main 20,000㎡ Sports Park Landscaped Valley Platform */}
-        <mesh position={[285, 2.8, -142]} receiveShadow castShadow>
-          <boxGeometry args={[430, 5.6, 86]} />
+        {/* Main 20,000㎡ Sports Park Landscaped Valley Platform (extended north into foothill so zero grey seam appears!) */}
+        <mesh position={[285, 2.8, -152]} receiveShadow castShadow>
+          <boxGeometry args={[445, 5.6, 122]} />
           <meshStandardMaterial
             color={isNight ? '#1b3b28' : '#4a8c44'}
             roughness={0.85}
             emissive={selectedFacilityId === 'chiwan-sports-park' ? '#1c4230' : '#000000'}
           />
         </mesh>
+
+        {/* Grand Mountain-Sea Entrance Staircase & 72-Car Park Drop-Off Plaza connecting Guihang Rd directly to Moon Ring (Page 9 & Image 03!) */}
+        <group position={[324, 2.8, -104]} rotation={[0, 0.08, 0]}>
+          <mesh receiveShadow castShadow>
+            <boxGeometry args={[36, 5.5, 24]} />
+            <meshStandardMaterial color={isNight ? '#47505c' : '#dce2e8'} roughness={0.55} />
+          </mesh>
+          {[0, 1, 2, 3].map((st) => (
+            <mesh key={st} position={[0, -1.8 + st * 1.1, 13 - st * 1.8]} receiveShadow>
+              <boxGeometry args={[28, 0.8, 2.2]} />
+              <meshStandardMaterial color={isNight ? '#58626e' : '#e8edf2'} roughness={0.5} />
+            </mesh>
+          ))}
+        </group>
 
         {/* ⑩ 隔声棚顶高线公园与光伏采光带 (Connecting Plot A NE corner Units 4/5 across Weiwu Rd to Sports Park, Page 5 & 74!) */}
         <group position={[118, 5.6, -134]} rotation={[0, -0.24, 0]}>
@@ -494,37 +529,39 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           />
         </mesh>
 
-        {/* Switchback Galvanized-Grating Elevated Plank Walk Segments + Warm Bamboo Handrails */}
+        {/* Switchback Galvanized-Grating Elevated Plank Walk Segments + Support Piers + Warm Bamboo Handrails */}
         {hikingSegments.map((seg, idx) => (
-          <group
-            key={idx}
-            position={seg.mid}
-            rotation={[0, seg.rotY, 0]}
-          >
-            <group rotation={[seg.pitch, 0, 0]}>
-              {/* Galvanized Steel Grating Plank Deck */}
-              <mesh castShadow>
-                <boxGeometry args={[2.8, 0.28, seg.len + 0.6]} />
-                <meshStandardMaterial
-                  color={seg.isCliffSection ? '#9aa4b0' : '#b89f80'}
-                  metalness={0.5}
-                  roughness={0.45}
-                />
+          <React.Fragment key={idx}>
+            {seg.pierPos && seg.pierH && (
+              <mesh position={seg.pierPos}>
+                <cylinderGeometry args={[0.16, 0.2, seg.pierH, 6]} />
+                <meshStandardMaterial color="#6e7782" metalness={0.6} roughness={0.4} />
               </mesh>
-              {/* Warm Bamboo-Wood Handrails + Night Linear Footlights along Trail */}
-              {[-1.32, 1.32].map((rx, ri) => (
-                <mesh key={ri} position={[rx, 0.68, 0]}>
-                  <boxGeometry args={[0.14, 0.16, seg.len + 0.6]} />
+            )}
+            <group position={seg.mid} rotation={[0, seg.rotY, 0]}>
+              <group rotation={[seg.pitch, 0, 0]}>
+                <mesh castShadow>
+                  <boxGeometry args={[2.9, 0.3, seg.len + 0.45]} />
                   <meshStandardMaterial
-                    color="#d49b5e"
-                    emissive={isNight ? '#ffb04d' : '#000000'}
-                    emissiveIntensity={isNight ? 1.45 : 0}
-                    roughness={0.55}
+                    color={seg.isCliffSection ? '#a4aeb8' : '#c2a788'}
+                    metalness={0.48}
+                    roughness={0.44}
                   />
                 </mesh>
-              ))}
+                {[-1.36, 1.36].map((rx, ri) => (
+                  <mesh key={ri} position={[rx, 0.68, 0]}>
+                    <boxGeometry args={[0.14, 0.16, seg.len + 0.45]} />
+                    <meshStandardMaterial
+                      color="#d89f62"
+                      emissive={isNight ? '#ffb04d' : '#000000'}
+                      emissiveIntensity={isNight ? 1.5 : 0}
+                      roughness={0.55}
+                    />
+                  </mesh>
+                ))}
+              </group>
             </group>
-          </group>
+          </React.Fragment>
         ))}
 
         {/* ③ 3 Cantilevered Corten-Steel ("仿集装箱侧板压型钢锈板") Cliff Sea-Viewing Balconies (exact match to Page 48 & 49!) */}

@@ -407,7 +407,7 @@ export function getContextBuildingTextures() {
   ectx.fillStyle = '#000000';
   ectx.fillRect(0, 0, W, H);
 
-  ctx.fillStyle = '#d5cfc4';
+  ctx.fillStyle = '#cfc4b4';
   ctx.fillRect(0, 0, W, H);
 
   let s = 8123;
@@ -422,18 +422,30 @@ export function getContextBuildingTextures() {
   const cw = W / cols;
 
   for (let r = 0; r < rows; r++) {
-    ctx.fillStyle = '#bfb8ac';
-    ctx.fillRect(0, r * rh, W, 5);
+    // Champagne-bronze horizontal slab cornice & dark louver line
+    ctx.fillStyle = '#9c8a75';
+    ctx.fillRect(0, r * rh, W, 4);
+    ctx.fillStyle = '#e5dcd0';
+    ctx.fillRect(0, r * rh + 4, W, 2.5);
     for (let col = 0; col < cols; col++) {
-      const wx = col * cw + 5;
+      const wx = col * cw + 3;
       const wy = r * rh + 7;
-      const ww = cw - 10;
-      const wh = rh - 10;
-      ctx.fillStyle = '#384c5e';
+      const ww = cw - 6;
+      const wh = rh - 9;
+      ctx.fillStyle = '#26303b';
       ctx.fillRect(wx, wy, ww, wh);
-      if (rnd() < 0.26) {
-        ectx.fillStyle = rnd() < 0.7 ? '#ffd694' : '#cfe7ff';
-        ectx.fillRect(wx + 2, wy + 2, ww - 4, wh - 4);
+      const g = ctx.createLinearGradient(wx, wy, wx + ww, wy + wh);
+      g.addColorStop(0, '#38546e');
+      g.addColorStop(0.55, '#4d6f8c');
+      g.addColorStop(1, '#223547');
+      ctx.fillStyle = g;
+      ctx.fillRect(wx + 1.5, wy + 1.5, ww - 3, wh - 3);
+      // Vertical casement mullion
+      ctx.fillStyle = '#7e868f';
+      ctx.fillRect(wx + ww * 0.5 - 0.8, wy + 1, 1.6, wh - 2);
+      if (rnd() < 0.24) {
+        ectx.fillStyle = rnd() < 0.72 ? '#ffd896' : '#cfe7ff';
+        ectx.fillRect(wx + 2.5, wy + 2.5, ww - 5, wh - 5);
       }
     }
   }
@@ -623,11 +635,12 @@ export function getStadiumPitchTexture(): THREE.CanvasTexture {
     ctx.closePath();
   };
 
+  // Terracotta-red 6-lane athletic running track (exact match to delivered Yucai Qiuzhen School aerials 03 & 06!)
   drawStadiumPath(236, 210);
-  ctx.fillStyle = '#2864a6';
+  ctx.fillStyle = '#c24e3c';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = 'rgba(255,255,255,0.68)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.74)';
   for (let i = 0; i < 6; i++) {
     drawStadiumPath(233 - i * 10, 207 - i * 10);
     ctx.stroke();

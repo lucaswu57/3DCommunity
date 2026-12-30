@@ -691,10 +691,14 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           />
         </mesh>
 
-        {/* Along-Street Warm-Lit TOD Podium Storefront / Public Glazing Ribbon along 赤湾路 (Image 04 bottom!) */}
-        {[-38, -22, 24, 42, 60].map((sx, si) => (
-          <mesh key={si} position={[sx, 2.6, 4.2]} castShadow>
-            <boxGeometry args={[13.5, 4.4, 1.4]} />
+        {/* Continuous Cream-Stone & Warm-Glass TOD Streetfront Podium Skirt along 赤湾路 (Image 03 & 04!) */}
+        <mesh position={[28, 2.7, 2.2]} castShadow receiveShadow>
+          <boxGeometry args={[152, 5.2, 3.2]} />
+          <meshStandardMaterial color={isNight ? '#575046' : '#e3dbd0'} roughness={0.5} />
+        </mesh>
+        {[-38, -22, 24, 42, 62, 82].map((sx, si) => (
+          <mesh key={si} position={[sx, 2.5, 3.6]} castShadow>
+            <boxGeometry args={[14.2, 4.2, 0.8]} />
             <meshPhysicalMaterial
               color={isNight ? '#ffe0a6' : '#7b9ab2'}
               emissive="#ffbe63"
@@ -877,12 +881,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         <mesh position={[20, 8.6, 3]}>
           <boxGeometry args={[9.8, 0.35, 21]} />
           <meshStandardMaterial color={isNight ? '#22472e' : '#5ba34c'} roughness={0.86} />
-        </mesh>
-
-        {/* White Faceted Geometric Triangular-Panel Podium Facade Accent (Photo 01 bottom-left!) */}
-        <mesh position={[-28, 3.8, 12]} rotation={[0, 0.3, 0]} castShadow>
-          <octahedronGeometry args={[4.6, 0]} />
-          <meshStandardMaterial color={isNight ? '#5c6670' : '#edf1f5'} roughness={0.4} flatShading />
         </mesh>
 
         {showLabels && (

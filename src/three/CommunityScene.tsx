@@ -228,13 +228,13 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         shadow-mapSize-width={4096}
         shadow-mapSize-height={4096}
         shadow-camera-near={20}
-        shadow-camera-far={1150}
-        shadow-camera-left={-250}
-        shadow-camera-right={250}
-        shadow-camera-top={250}
-        shadow-camera-bottom={-250}
-        shadow-bias={-0.00028}
-        shadow-normalBias={0.04}
+        shadow-camera-far={1650}
+        shadow-camera-left={-480}
+        shadow-camera-right={480}
+        shadow-camera-top={480}
+        shadow-camera-bottom={-480}
+        shadow-bias={-0.00035}
+        shadow-normalBias={0.05}
       />
 
       {/* Subtle Counter-Sun Sky Fill Light to reveal 3D balcony & slab depth on shaded facades */}
