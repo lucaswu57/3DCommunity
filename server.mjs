@@ -368,8 +368,14 @@ app.get('/uploads/:filename', async (req, res) => {
   return res.status(404).json({ ok: false, error: '照片文件不存在' });
 });
 
+app.use('/references', express.static(path.join(distDir, 'references'), { maxAge: '7d' }));
 app.use('/references', express.static(refDir, { maxAge: '7d' }));
 app.use(express.static(distDir, { maxAge: '1h' }));
+
+// Return explicit 404 for missing static assets instead of SPA index.html fallback
+app.get(['/references/*', '/assets/*', '/uploads/*'], (_req, res) => {
+  res.status(404).json({ ok: false, error: 'Static resource not found' });
+});
 
 app.get('*', (_req, res) => {
   res.sendFile(path.join(distDir, 'index.html'));

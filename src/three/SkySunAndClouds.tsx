@@ -1,9 +1,9 @@
 import React, { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { Html, Line } from '@react-three/drei';
+import { Html } from '@react-three/drei';
 import { getSoftCloudTexture, getSunHaloTexture } from './proceduralTextures';
-import { computeShenzhenSun, SeasonKey, SolarInfo } from './solarAndTerrain';
+import { SeasonKey, SolarInfo } from './solarAndTerrain';
 
 interface SkySunAndCloudsProps {
   solar: SolarInfo;
@@ -163,50 +163,16 @@ export const SkySunAndClouds: React.FC<SkySunAndCloudsProps> = ({
   const seasonLabel =
     season === 'winter' ? '冬至测光' : season === 'summer' ? '夏至日' : '春秋分';
 
-  const { sunArcPoints, comparisonArcs, sunDisplayPos, sunLabelPos, markerTicks } = useMemo(() => {
-    const R_ARC = 680;
+  const { sunDisplayPos, sunLabelPos } = useMemo(() => {
     const R_SUN = 2450;
-    const buildArc = (sKey: SeasonKey) => {
-      const p: [number, number, number][] = [];
-      for (let h = 6.5; h <= 18.0; h += 0.25) {
-        const info = computeShenzhenSun(h, sKey);
-        if (info.altitudeDeg > 0.5) {
-          const v = new THREE.Vector3(...info.sunPos).normalize().multiplyScalar(R_ARC);
-          p.push([v.x, v.y, v.z]);
-        }
-      }
-      return p;
-    };
-
-    const pts = buildArc(season);
-    const others = (['winter', 'equinox', 'summer'] as SeasonKey[])
-      .filter((k) => k !== season)
-      .map((k) => ({ key: k, pts: buildArc(k) }));
-
     const dir = new THREE.Vector3(...solar.sunPos).normalize();
     const curSun = dir.clone().multiplyScalar(R_SUN);
 
-    const ticks: { pos: [number, number, number]; label: string }[] = [];
-    [
-      { h: 8.0, label: '东升 08:00' },
-      { h: 12.25, label: '正午 12:15' },
-      { h: 16.8, label: '西斜 16:48' },
-    ].forEach((tk) => {
-      const info = computeShenzhenSun(tk.h, season);
-      if (info.altitudeDeg > 2) {
-        const tv = new THREE.Vector3(...info.sunPos).normalize().multiplyScalar(R_ARC);
-        ticks.push({ pos: [tv.x, tv.y, tv.z], label: tk.label });
-      }
-    });
-
     return {
-      sunArcPoints: pts,
-      comparisonArcs: others,
       sunDisplayPos: [curSun.x, curSun.y, curSun.z] as [number, number, number],
       sunLabelPos: [curSun.x, curSun.y - 95, curSun.z] as [number, number, number],
-      markerTicks: ticks,
     };
-  }, [season, solar.sunPos]);
+  }, [solar.sunPos]);
 
   const horizonCloudPuffs = useMemo(() => {
     const list: { pos: [number, number, number]; scale: [number, number]; opacityFactor: number }[] = [];
@@ -371,58 +337,9 @@ export const SkySunAndClouds: React.FC<SkySunAndCloudsProps> = ({
         })}
       </group>
 
-      {/* 4. 3D Sun Disc, Corona & Solar Trajectory Arc (with Ghost Comparison Solstice Arcs!) */}
+      {/* 4. Realistic 3D Sun Disc & Solar Corona (removed artificial mid-air yellow dashed trajectory line!) */}
       {sunVisibility > 0.01 && (
         <group>
-          {showLabels &&
-            comparisonArcs.map(
-              (arc) =>
-                arc.pts.length >= 2 && (
-                  <Line
-                    key={arc.key}
-                    points={arc.pts}
-                    color="#d8dee8"
-                    lineWidth={1.1}
-                    dashed
-                    dashSize={10}
-                    gapSize={12}
-                    transparent
-                    opacity={0.22 * sunVisibility}
-                    fog={false}
-                  />
-                )
-            )}
-
-          {sunArcPoints.length >= 2 && (
-            <Line
-              points={sunArcPoints}
-              color={solar.goldenFactor > 0.4 ? '#ffb35c' : '#ffaa22'}
-              lineWidth={2.6}
-              dashed
-              dashSize={14}
-              gapSize={8}
-              transparent
-              opacity={0.9 * sunVisibility}
-              fog={false}
-            />
-          )}
-
-          {showLabels &&
-            sunVisibility > 0.3 &&
-            markerTicks.map((tk, ti) => (
-              <group key={ti} position={tk.pos}>
-                <mesh>
-                  <sphereGeometry args={[3.4, 10, 10]} />
-                  <meshBasicMaterial
-                    color="#ffb838"
-                    transparent
-                    opacity={sunVisibility}
-                    fog={false}
-                  />
-                </mesh>
-              </group>
-            ))}
-
           <group position={sunDisplayPos}>
             <mesh>
               <sphereGeometry args={[62, 24, 24]} />

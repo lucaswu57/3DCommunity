@@ -1,6 +1,8 @@
 node_modules
 dist
 references
+!public/references
+!public/references/**
 data/user-uploads
 .git
 .env
