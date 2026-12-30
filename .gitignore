@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.*
+*.log
+.impeccable/config.local.json
+.impeccable/review/
+.impeccable/mocks/
