@@ -13,6 +13,7 @@ import {
   getPodiumLandscapeTexture,
   getPodiumRoughnessTexture,
   getWaterNormalTexture,
+  getXifuPortalSignTexture,
 } from './proceduralTextures';
 import { ResidentialTower, UnitSelection } from './ResidentialTower';
 
@@ -42,6 +43,7 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
   const podiumStoneTex = useMemo(() => getPodiumLandscapeTexture(), []);
   const podiumRoughTex = useMemo(() => getPodiumRoughnessTexture(), []);
   const cyanTrackTex = useMemo(() => getCyanTrackTexture(), []);
+  const xifuPortalTex = useMemo(() => getXifuPortalSignTexture(), []);
   const poolNormalTex = useMemo(() => {
     const t = getWaterNormalTexture().clone();
     t.needsUpdate = true;
@@ -235,6 +237,8 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
 
       if (tx > 54 && tz > 26) continue;
       if (tx < -25 && tz > 66) continue;
+      // Keep South Main Entrance canopy clear of poking trees
+      if (Math.hypot(tx - 24, tz - 101) < 20) continue;
       // Keep central lawn & twin leaf planters clear
       if (Math.hypot(tx + 8, tz - 4) < 30) continue;
       if (Math.hypot(tx + 44, tz + 18) < 16) continue;
@@ -594,6 +598,28 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           </mesh>
         ))}
 
+        {/* Garden Sub-Entrance Cream-Stone & Dark-Bronze Vertical-Louver Portal facing Central Lawn (Photo 05 bottom-center!) */}
+        <group position={[-18, PODIUM_ELEVATION, -30]} rotation={[0, 0.58, 0]}>
+          <mesh position={[0, 2.3, 0]} castShadow>
+            <boxGeometry args={[11.2, 4.6, 2.2]} />
+            <meshStandardMaterial color={isNight ? '#595147' : '#ebe4d8'} roughness={0.45} />
+          </mesh>
+          <mesh position={[0, 2.0, 0.2]}>
+            <boxGeometry args={[5.4, 3.8, 2.0]} />
+            <meshStandardMaterial
+              color="#221d18"
+              emissive={isNight ? '#ffb85c' : '#000000'}
+              emissiveIntensity={isNight ? 0.85 : 0}
+            />
+          </mesh>
+          {[-4.2, -3.6, -3.0, 3.0, 3.6, 4.2].map((lx, li) => (
+            <mesh key={li} position={[lx, 2.3, 1.16]}>
+              <boxGeometry args={[0.18, 4.5, 0.16]} />
+              <meshStandardMaterial color="#574333" metalness={0.55} roughness={0.35} />
+            </mesh>
+          ))}
+        </group>
+
         {/* North Secondary Circular Plaza (between Units 5 & 6) */}
         <group position={[3, PODIUM_ELEVATION, -58]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.14, 0]} receiveShadow>
@@ -607,7 +633,7 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         </group>
       </group>
 
-      {/* ================= 南主入口双公共提升大堂 (Photo 04 Sweeping Dark-Bronze Canopy!) ================= */}
+      {/* ================= 南主入口提升大堂 + 实拍「深铁熙府」巨型石材门楼 + 沿街通透玻璃裙房 (Photo 02 & Photo 04!) ================= */}
       <group
         position={[24, 0, 104]}
         rotation={[0, 0.13, 0]}
@@ -617,16 +643,27 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         }}
       >
         <mesh position={[0, 0.3, 7]} receiveShadow>
-          <boxGeometry args={[36, 0.6, 13]} />
+          <boxGeometry args={[42, 0.6, 13]} />
           <meshStandardMaterial color={isNight ? '#454c54' : '#dce1e6'} roughness={0.48} />
         </mesh>
 
-        <mesh position={[0, 4.6, -2]} castShadow receiveShadow>
-          <boxGeometry args={[24, 9.2, 11.5]} />
+        {/* Monumental Cream-Travertine Stone Portal Pylon Engraved "深铁熙府" (exact match to Photo 02!) */}
+        <mesh position={[-6.8, 4.5, 3.8]} castShadow receiveShadow>
+          <boxGeometry args={[3.6, 8.8, 3.4]} />
+          <meshStandardMaterial map={xifuPortalTex} roughness={0.42} />
+        </mesh>
+        <mesh position={[9.5, 4.5, 2.6]} castShadow receiveShadow>
+          <boxGeometry args={[3.2, 8.8, 4.8]} />
+          <meshStandardMaterial color={isNight ? '#5c554c' : '#e4dcd0'} roughness={0.44} />
+        </mesh>
+
+        {/* Double-Height Ultra-Clear Warm-Lit Glass Escalator/Elevator Hall */}
+        <mesh position={[1.2, 4.5, -1.2]} castShadow receiveShadow>
+          <boxGeometry args={[24, 8.8, 10.5]} />
           <meshPhysicalMaterial
             color={isNight ? '#ffd48f' : '#9eb8cc'}
             emissive="#ffbe5c"
-            emissiveIntensity={isNight ? 1.5 : 0.25}
+            emissiveIntensity={isNight ? 1.45 : 0.25}
             roughness={0.08}
             metalness={0.2}
             transparent
@@ -635,23 +672,38 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           />
         </mesh>
 
-        <mesh position={[0, 9.35, 0.6]} castShadow>
-          <cylinderGeometry args={[16.8, 17.6, 0.68, 36, 1, false, -Math.PI * 0.5, Math.PI]} />
+        {/* Massive Rounded-Corner Dark Champagne-Bronze Cantilevered Portal Canopy (Photo 02!) */}
+        <mesh position={[1.5, 9.15, 2.2]} castShadow>
+          <boxGeometry args={[27, 0.68, 13.5]} />
           <meshStandardMaterial
-            color="#22272e"
-            metalness={0.68}
-            roughness={0.28}
+            color="#4d3d31"
+            metalness={0.58}
+            roughness={0.3}
             emissive={selectedFacilityId === 'main-lobby' ? '#5e4726' : '#000000'}
           />
         </mesh>
-        <mesh position={[0, 8.95, 3.4]}>
-          <boxGeometry args={[20, 0.12, 3.8]} />
+        <mesh position={[1.5, 8.76, 3.4]}>
+          <boxGeometry args={[21, 0.12, 4.2]} />
           <meshStandardMaterial
             color="#fff0d4"
             emissive="#ffc263"
-            emissiveIntensity={isNight ? 2.4 : 0.65}
+            emissiveIntensity={isNight ? 2.3 : 0.65}
           />
         </mesh>
+
+        {/* Along-Street Warm-Lit TOD Podium Storefront / Public Glazing Ribbon along 赤湾路 (Image 04 bottom!) */}
+        {[-38, -22, 24, 42, 60].map((sx, si) => (
+          <mesh key={si} position={[sx, 2.6, 4.2]} castShadow>
+            <boxGeometry args={[13.5, 4.4, 1.4]} />
+            <meshPhysicalMaterial
+              color={isNight ? '#ffe0a6' : '#7b9ab2'}
+              emissive="#ffbe63"
+              emissiveIntensity={isNight ? 1.15 : 0.15}
+              roughness={0.1}
+              metalness={0.22}
+            />
+          </mesh>
+        ))}
       </group>
 
       {/* Service Rooms */}
@@ -731,7 +783,7 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         </group>
 
         {showLabels && (
-          <Html position={[8, 48, -3]} center distanceFactor={300} zIndexRange={[10, 0]}>
+          <Html position={[8, 46, -3]} center zIndexRange={[10, 0]}>
             <button
               type="button"
               className="scene-landmark-tag"
@@ -746,7 +798,7 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         )}
       </group>
 
-      {/* ================= A地块配建幼儿园 (1栋9单元 3层退台绿顶幼儿园) ================= */}
+      {/* ================= A地块配建幼儿园 (Photo 01 实景还原：3层奶黄圆弧退台挑板 + 白色菱形网格栏板!) ================= */}
       <group
         position={[92, PODIUM_ELEVATION, 58]}
         rotation={[0, 0.24, 0]}
@@ -767,53 +819,74 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           <circleGeometry args={[6.2, 28]} />
           <meshStandardMaterial color="#58a8d8" roughness={0.7} />
         </mesh>
-        <mesh position={[8, 0.9, 12]} castShadow>
-          <sphereGeometry args={[2.4, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-          <meshStandardMaterial color="#f0bc56" roughness={0.5} />
-        </mesh>
 
-        <mesh position={[0, 5.4, -10]} castShadow receiveShadow>
-          <boxGeometry args={[52, 10.8, 13.4]} />
-          <meshStandardMaterial
-            color={isNight ? '#4a4339' : '#efe6d5'}
-            roughness={0.58}
-            emissive={selectedFacilityId === 'kindergarten' ? '#4d3a1f' : isNight ? '#2e2418' : '#000000'}
-          />
-        </mesh>
-        {[2.4, 5.8, 9.0].map((ky, ki) => (
-          <mesh key={ki} position={[0, ky, -3.22]}>
-            <boxGeometry args={[46, 1.85, 0.18]} />
-            <meshPhysicalMaterial
-              color={isNight ? '#ffd996' : '#52738c'}
-              emissive={isNight ? '#ffbe61' : '#000000'}
-              emissiveIntensity={isNight ? 0.85 : 0}
-              roughness={0.12}
-              metalness={0.25}
-            />
-          </mesh>
-        ))}
-        {[3.6, 7.2, 10.7].map((cy, ci) => (
-          <mesh key={ci} position={[0, cy, -3.0]} castShadow>
-            <boxGeometry args={[53.2, 0.36, 1.2]} />
-            <meshStandardMaterial color="#b57d4a" roughness={0.55} />
-          </mesh>
+        {/* 3 Stepped Tiers of Creamy-Butter / Warm-Ivory Rounded-Corner Terraces (Photo 01 bottom-right!) */}
+        {[
+          { y: 1.9, h: 3.6, w: 53, d: 15.2 },
+          { y: 5.5, h: 3.6, w: 49, d: 13.6 },
+          { y: 9.0, h: 3.4, w: 44, d: 12.0 },
+        ].map((tier, ti) => (
+          <group key={ti} position={[0, tier.y, -10]}>
+            {/* Creamy-Butter Facade Body */}
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={[tier.w, tier.h, tier.d]} />
+              <meshStandardMaterial
+                color={isNight ? '#635c49' : '#efe3be'}
+                roughness={0.5}
+                emissive={selectedFacilityId === 'kindergarten' ? '#4d3a1f' : isNight ? '#2e2618' : '#000000'}
+              />
+            </mesh>
+            {/* Rounded-Corner Cylindrical End-Fillets */}
+            {[-tier.w / 2, tier.w / 2].map((cx, ci) => (
+              <mesh key={ci} position={[cx, 0, tier.d / 2 - 1.2]} castShadow>
+                <cylinderGeometry args={[1.3, 1.3, tier.h, 16]} />
+                <meshStandardMaterial color={isNight ? '#635c49' : '#efe3be'} roughness={0.5} />
+              </mesh>
+            ))}
+            {/* Cantilevered Cream Slab Overhang + White Diamond-Mesh Terrace Guardrail (Photo 01!) */}
+            <mesh position={[0, tier.h / 2 + 0.12, 0.5]} castShadow>
+              <boxGeometry args={[tier.w + 1.4, 0.34, tier.d + 1.2]} />
+              <meshStandardMaterial color={isNight ? '#706852' : '#f5ebd0'} roughness={0.44} />
+            </mesh>
+            <mesh position={[0, tier.h / 2 + 0.72, tier.d / 2 + 0.95]}>
+              <boxGeometry args={[tier.w + 0.6, 0.9, 0.08]} />
+              <meshStandardMaterial color="#f5f8fc" wireframe />
+            </mesh>
+            {/* Recessed Classroom Window Bays */}
+            <mesh position={[0, -0.1, tier.d / 2 + 0.06]}>
+              <boxGeometry args={[tier.w - 5, 2.0, 0.14]} />
+              <meshPhysicalMaterial
+                color={isNight ? '#ffd996' : '#587891'}
+                emissive={isNight ? '#ffbe61' : '#000000'}
+                emissiveIntensity={isNight ? 0.8 : 0}
+                roughness={0.12}
+              />
+            </mesh>
+          </group>
         ))}
 
+        {/* East Wing of Creamy-Ivory Kindergarten */}
         <mesh position={[20, 4.2, 3]} castShadow receiveShadow>
           <boxGeometry args={[12.4, 8.4, 24]} />
-          <meshStandardMaterial color={isNight ? '#4a4339' : '#e8dac5'} roughness={0.6} />
+          <meshStandardMaterial color={isNight ? '#635c49' : '#efe3be'} roughness={0.52} />
         </mesh>
         <mesh position={[0, 11.0, -10]}>
-          <boxGeometry args={[48, 0.4, 10.5]} />
+          <boxGeometry args={[42, 0.35, 9.8]} />
           <meshStandardMaterial color={isNight ? '#22472e' : '#5ba34c'} roughness={0.86} />
         </mesh>
         <mesh position={[20, 8.6, 3]}>
-          <boxGeometry args={[9.8, 0.4, 21]} />
+          <boxGeometry args={[9.8, 0.35, 21]} />
           <meshStandardMaterial color={isNight ? '#22472e' : '#5ba34c'} roughness={0.86} />
         </mesh>
 
+        {/* White Faceted Geometric Triangular-Panel Podium Facade Accent (Photo 01 bottom-left!) */}
+        <mesh position={[-28, 3.8, 12]} rotation={[0, 0.3, 0]} castShadow>
+          <octahedronGeometry args={[4.6, 0]} />
+          <meshStandardMaterial color={isNight ? '#5c6670' : '#edf1f5'} roughness={0.4} flatShading />
+        </mesh>
+
         {showLabels && (
-          <Html position={[0, 16.5, -4]} center distanceFactor={300} zIndexRange={[10, 0]}>
+          <Html position={[0, 15, -4]} center zIndexRange={[10, 0]}>
             <button
               type="button"
               className="scene-landmark-tag"

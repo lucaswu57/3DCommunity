@@ -7,7 +7,7 @@ import {
   PODIUM_ELEVATION,
   TowerUnitSpec,
 } from '../data/communityData';
-import { getTowerFacadeTextures } from './proceduralTextures';
+import { getTowerFacadeTextures, getXifuLedSignTexture } from './proceduralTextures';
 
 export interface UnitSelection {
   unitId: string;
@@ -103,6 +103,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
   const roofBaseY = tower.pilotisHeight + bodyHeight;
 
   const roundedCorniceGeo = useMemo(() => getRoundedWingCorniceGeo(), []);
+  const xifuLedTex = useMemo(() => getXifuLedSignTexture(), []);
 
   const { facadeMap, emissiveMap, roughnessMap, bumpMap } = useMemo(() => {
     const base = getTowerFacadeTextures();
@@ -598,86 +599,75 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
         </instancedMesh>
       </group>
 
-      {/* ================= 实拍同款天空蓝玻璃幕墙塔冠 & 暖金发光框线 (Photos 04, 05, 06, 07!) ================= */}
+      {/* ================= 实拍同款双翼对称天空蓝玻璃塔冠 + 中央透空连梁 + 高区发光「熙府」点阵标识 (Photos 01, 05, 09, 13!) ================= */}
       <group position={[0, roofBaseY, 0]}>
-        <mesh position={[0, 0.55, 0]} castShadow>
-          <boxGeometry args={[30.4, 1.1, 24.4]} />
-          <meshStandardMaterial color={isNight ? '#3a3631' : '#cfc2b0'} roughness={0.55} />
-        </mesh>
-
-        {/* Central Higher Glass-Curtain-Wall Crown + Golden Rim & Mullions (Photos 04-07!) */}
-        <mesh position={[0, 3.6, -0.4]} castShadow>
-          <boxGeometry args={[10.4, 5.2, 8.2]} />
-          <meshPhysicalMaterial
-            color={isNight ? '#243a4f' : '#5882a6'}
-            roughness={0.08}
-            metalness={0.35}
-            envMapIntensity={1.6}
-            clearcoat={1}
-          />
-        </mesh>
-        <mesh position={[0, 6.35, -0.4]}>
-          <boxGeometry args={[10.8, 0.36, 8.6]} />
-          <meshStandardMaterial
-            color="#ffe4bd"
-            emissive={isNight ? '#ffb142' : '#000000'}
-            emissiveIntensity={isNight ? 2.2 : 0}
-          />
-        </mesh>
-        {[-3.6, -1.8, 0, 1.8, 3.6].map((fx, fi) => (
-          <React.Fragment key={fi}>
-            <mesh position={[fx, 3.6, 3.76]}>
-              <boxGeometry args={[0.2, 5.2, 0.2]} />
-              <meshStandardMaterial
-                color="#c7b8a3"
-                emissive={isNight ? '#ffba4d' : '#000000'}
-                emissiveIntensity={isNight ? 1.85 : 0}
-              />
-            </mesh>
-            <mesh position={[fx, 3.6, -4.56]}>
-              <boxGeometry args={[0.2, 5.2, 0.2]} />
-              <meshStandardMaterial
-                color="#c7b8a3"
-                emissive={isNight ? '#ffba4d' : '#000000'}
-                emissiveIntensity={isNight ? 1.85 : 0}
-              />
-            </mesh>
-          </React.Fragment>
+        {/* Split West & East Roof Parapets (leaving central H-canyon sky-slot open as in Photo 01 & Photo 05!) */}
+        {[-10.2, 10.2].map((wx, wi) => (
+          <mesh key={`parapet-${wi}`} position={[wx, 0.55, 0.3]} castShadow>
+            <boxGeometry args={[11.2, 1.1, 24.6]} />
+            <meshStandardMaterial color={isNight ? '#3a3631' : '#cfc2b0'} roughness={0.55} />
+          </mesh>
         ))}
 
-        {/* West & East Wing Glass-Curtain-Wall Crowns + Golden Rim & Mullions (Photos 04, 05, 06, 07!) */}
-        {[-10.6, 10.6].map((wx, wi) => (
-          <group key={wi} position={[wx, 2.4, 1.4]}>
+        {/* Twin Symmetrical Sky-Blue Glass Wing Crowns (Left & Right Wings) */}
+        {[-10.2, 10.2].map((wx, wi) => (
+          <group key={wi} position={[wx, 2.95, 0.8]}>
             <mesh castShadow>
-              <boxGeometry args={[9.6, 3.4, 16.4]} />
+              <boxGeometry args={[10.4, 3.8, 17.6]} />
               <meshPhysicalMaterial
-                color={isNight ? '#243a4f' : '#5882a6'}
-                roughness={0.08}
-                metalness={0.35}
-                envMapIntensity={1.6}
+                color={isNight ? '#243a4f' : '#5c87ab'}
+                roughness={0.07}
+                metalness={0.36}
+                envMapIntensity={1.65}
                 clearcoat={1}
               />
             </mesh>
-            <mesh position={[0, 1.82, 0]}>
-              <boxGeometry args={[9.95, 0.32, 16.75]} />
+            {/* 4-Edge Hollow Perimeter Champagne-Gold Glowing Top Crown Frame (never a solid yellow slab!) */}
+            <mesh position={[0, 2.02, 8.85]}>
+              <boxGeometry args={[10.7, 0.3, 0.32]} />
               <meshStandardMaterial
                 color="#ffe4bd"
                 emissive={isNight ? '#ffb142' : '#000000'}
-                emissiveIntensity={isNight ? 2.1 : 0}
+                emissiveIntensity={isNight ? 2.2 : 0}
               />
             </mesh>
-            {[-3.2, -1.6, 0, 1.6, 3.2].map((lx, li) => (
+            <mesh position={[0, 2.02, -8.85]}>
+              <boxGeometry args={[10.7, 0.3, 0.32]} />
+              <meshStandardMaterial
+                color="#ffe4bd"
+                emissive={isNight ? '#ffb142' : '#000000'}
+                emissiveIntensity={isNight ? 2.2 : 0}
+              />
+            </mesh>
+            <mesh position={[-5.25, 2.02, 0]}>
+              <boxGeometry args={[0.32, 0.3, 17.9]} />
+              <meshStandardMaterial
+                color="#ffe4bd"
+                emissive={isNight ? '#ffb142' : '#000000'}
+                emissiveIntensity={isNight ? 2.2 : 0}
+              />
+            </mesh>
+            <mesh position={[5.25, 2.02, 0]}>
+              <boxGeometry args={[0.32, 0.3, 17.9]} />
+              <meshStandardMaterial
+                color="#ffe4bd"
+                emissive={isNight ? '#ffb142' : '#000000'}
+                emissiveIntensity={isNight ? 2.2 : 0}
+              />
+            </mesh>
+            {/* Vertical Fin Mullions across Glass Crown */}
+            {[-3.6, -1.8, 0, 1.8, 3.6].map((lx, li) => (
               <React.Fragment key={li}>
-                <mesh position={[lx, 0, 8.25]}>
-                  <boxGeometry args={[0.18, 3.4, 0.18]} />
+                <mesh position={[lx, 0, 8.86]}>
+                  <boxGeometry args={[0.18, 3.8, 0.18]} />
                   <meshStandardMaterial
                     color="#c7b8a3"
                     emissive={isNight ? '#ffba4d' : '#000000'}
                     emissiveIntensity={isNight ? 1.8 : 0}
                   />
                 </mesh>
-                <mesh position={[lx, 0, -8.25]}>
-                  <boxGeometry args={[0.18, 3.4, 0.18]} />
+                <mesh position={[lx, 0, -8.86]}>
+                  <boxGeometry args={[0.18, 3.8, 0.18]} />
                   <meshStandardMaterial
                     color="#c7b8a3"
                     emissive={isNight ? '#ffba4d' : '#000000'}
@@ -689,8 +679,57 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           </group>
         ))}
 
+        {/* Open-Sky Central Louvered Tie-Beam Spanning Between the Twin Glass Crowns (exact match to Photo 01!) */}
+        <group position={[0, 4.35, 6.2]}>
+          <mesh castShadow>
+            <boxGeometry args={[10.2, 0.85, 1.2]} />
+            <meshStandardMaterial
+              color={isNight ? '#594f43' : '#c9bca9'}
+              emissive={isNight ? '#ffb142' : '#000000'}
+              emissiveIntensity={isNight ? 0.65 : 0}
+              roughness={0.48}
+            />
+          </mesh>
+          {[-3.2, -1.6, 0, 1.6, 3.2].map((bx, bi) => (
+            <mesh key={bi} position={[bx, -0.85, 0]}>
+              <boxGeometry args={[0.16, 1.1, 0.3]} />
+              <meshStandardMaterial
+                color="#b8aa96"
+                emissive={isNight ? '#ffba4d' : '#000000'}
+                emissiveIntensity={isNight ? 1.6 : 0}
+              />
+            </mesh>
+          ))}
+        </group>
+
+        {/* Signature Illuminated High-Zone LED Dot-Matrix "熙府" Skyline Emblem on Harbor/Street-Facing Towers (Photo 09!) */}
+        {(tower.unitNumber === 1 || tower.unitNumber === 8 || tower.unitNumber === 4) && (
+          <>
+            <mesh position={[12.8, -4.8, 12.16]}>
+              <planeGeometry args={[3.6, 7.2]} />
+              <meshStandardMaterial
+                map={xifuLedTex}
+                emissiveMap={xifuLedTex}
+                emissive={new THREE.Color('#fff2d1')}
+                emissiveIntensity={isNight ? 2.5 : 0.45}
+                transparent
+              />
+            </mesh>
+            <mesh position={[15.55, -4.8, 7.6]} rotation={[0, Math.PI / 2, 0]}>
+              <planeGeometry args={[3.6, 7.2]} />
+              <meshStandardMaterial
+                map={xifuLedTex}
+                emissiveMap={xifuLedTex}
+                emissive={new THREE.Color('#fff2d1')}
+                emissiveIntensity={isNight ? 2.5 : 0.45}
+                transparent
+              />
+            </mesh>
+          </>
+        )}
+
         {isNight && tower.totalFloors >= 35 && (
-          <mesh position={[0, 6.9, -0.4]}>
+          <mesh position={[-10.2, 5.4, 0.8]}>
             <sphereGeometry args={[0.22, 10, 10]} />
             <meshBasicMaterial color="#ff4238" />
           </mesh>
@@ -752,9 +791,8 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
 
       {showLabels && (
         <Html
-          position={[0, roofBaseY + 11.2, 0]}
+          position={[0, roofBaseY + 9.5, 0]}
           center
-          distanceFactor={280}
           zIndexRange={[10, 0]}
         >
           <button

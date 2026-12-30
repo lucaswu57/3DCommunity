@@ -15,6 +15,10 @@ let cachedPodiumLandscapeTex: THREE.CanvasTexture | null = null;
 let cachedPodiumRoughnessTex: THREE.CanvasTexture | null = null;
 let cachedCyanTrackTex: THREE.CanvasTexture | null = null;
 let cachedMountainDetailTex: THREE.CanvasTexture | null = null;
+let cachedYucaiBrickGridTex: THREE.CanvasTexture | null = null;
+let cachedYucaiGateSignTex: THREE.CanvasTexture | null = null;
+let cachedXifuPortalSignTex: THREE.CanvasTexture | null = null;
+let cachedXifuLedSignTex: THREE.CanvasTexture | null = null;
 
 export function getTowerFacadeTextures() {
   if (cachedFacadeDay && cachedFacadeNightEmissive && cachedFacadeRoughness && cachedFacadeBump) {
@@ -707,4 +711,198 @@ export function getAsphaltRoadTexture(): THREE.CanvasTexture {
   cachedRoadTex.colorSpace = THREE.SRGBColorSpace;
   cachedRoadTex.anisotropy = 8;
   return cachedRoadTex;
+}
+
+/**
+ * Red-Brick & Pure-White Box-Grid Classroom Facade Texture for 蛇口育才教育集团育才求真学校
+ * (exact match to real photos 10 & 11: terracotta brick columns/beams, crisp white upper lintel panel,
+ * recessed dark classroom glazing, and dark horizontal louver safety rail!).
+ */
+export function getYucaiRedBrickGridTexture(): THREE.CanvasTexture {
+  if (cachedYucaiBrickGridTex) return cachedYucaiBrickGridTex;
+  const W = 512;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+
+  // Base terracotta kiln-red brick masonry (#b34b3b)
+  ctx.fillStyle = '#b24b3a';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle brick bond course texture
+  for (let y = 0; y < H; y += 4) {
+    ctx.fillStyle = y % 8 === 0 ? 'rgba(255,235,220,0.08)' : 'rgba(60,15,10,0.12)';
+    ctx.fillRect(0, y, W, 1);
+  }
+
+  const cols = 6;
+  const rows = 4; // 4 upper academic floors above 1F pilotis
+  const cw = W / cols;
+  const rh = H / rows;
+
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      const bx = col * cw + 8;
+      const by = r * rh + 7;
+      const bw = cw - 16;
+      const bh = rh - 13;
+
+      // Crisp white recessed upper sunshade spandrel panel (Photo 10 & 11!)
+      ctx.fillStyle = '#eef1f5';
+      ctx.fillRect(bx, by, bw, Math.floor(bh * 0.3));
+
+      // Recessed classroom window glazing
+      const g = ctx.createLinearGradient(bx, by + bh * 0.3, bx, by + bh);
+      g.addColorStop(0, '#1e3042');
+      g.addColorStop(1, '#36526b');
+      ctx.fillStyle = g;
+      ctx.fillRect(bx + 2, by + Math.floor(bh * 0.3), bw - 4, Math.floor(bh * 0.7));
+
+      // Dark charcoal horizontal louver balcony rail across bottom 32% of bay (Photo 11!)
+      const ry = by + Math.floor(bh * 0.66);
+      const rbh = Math.floor(bh * 0.34);
+      ctx.fillStyle = '#242930';
+      ctx.fillRect(bx + 1, ry, bw - 2, rbh);
+      ctx.fillStyle = '#6c747e';
+      for (let ly = ry + 2; ly < ry + rbh - 1; ly += 3.5) {
+        ctx.fillRect(bx + 2, ly, bw - 4, 1.4);
+      }
+    }
+  }
+
+  cachedYucaiBrickGridTex = new THREE.CanvasTexture(c);
+  cachedYucaiBrickGridTex.wrapS = THREE.RepeatWrapping;
+  cachedYucaiBrickGridTex.wrapT = THREE.ClampToEdgeWrapping;
+  cachedYucaiBrickGridTex.colorSpace = THREE.SRGBColorSpace;
+  cachedYucaiBrickGridTex.anisotropy = 8;
+  return cachedYucaiBrickGridTex;
+}
+
+/**
+ * Main Entrance Gate Red-Brick Wall with White Metallic Relief Characters:
+ * "深圳市蛇口育才教育集团 / 育才求真学校" (exact match to Photo 12!).
+ */
+export function getYucaiGateSignTexture(): THREE.CanvasTexture {
+  if (cachedYucaiGateSignTex) return cachedYucaiGateSignTex;
+  const W = 512;
+  const H = 192;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#bd523f';
+  ctx.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 5) {
+    ctx.fillStyle = y % 10 === 0 ? 'rgba(255,230,210,0.1)' : 'rgba(65,18,12,0.12)';
+    ctx.fillRect(0, y, W, 1.5);
+  }
+
+  // Silver-grey aluminum portal frame along lower half (Photo 12!)
+  ctx.fillStyle = '#9aa3ad';
+  ctx.fillRect(92, 108, 360, 84);
+  ctx.fillStyle = '#182028';
+  ctx.fillRect(118, 128, 310, 64);
+
+  // Stylized white Yucai wave-book emblem on left
+  ctx.strokeStyle = '#f5f7fa';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(58, 32, 48, 46);
+  ctx.beginPath();
+  ctx.moveTo(64, 48);
+  ctx.quadraticCurveTo(82, 38, 100, 48);
+  ctx.moveTo(64, 60);
+  ctx.quadraticCurveTo(82, 50, 100, 60);
+  ctx.stroke();
+
+  // White relief signage text
+  ctx.fillStyle = '#f7f9fc';
+  ctx.font = '600 17px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.fillText('深 圳 市 蛇 口 育 才 教 育 集 团', 124, 45);
+  ctx.font = 'bold 42px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.fillText('育才求真学校', 124, 92);
+
+  cachedYucaiGateSignTex = new THREE.CanvasTexture(c);
+  cachedYucaiGateSignTex.colorSpace = THREE.SRGBColorSpace;
+  cachedYucaiGateSignTex.anisotropy = 8;
+  return cachedYucaiGateSignTex;
+}
+
+/**
+ * Cream-Travertine Stone Portal Engraved Sign "深铁熙府" (Photo 02!)
+ */
+export function getXifuPortalSignTexture(): THREE.CanvasTexture {
+  if (cachedXifuPortalSignTex) return cachedXifuPortalSignTex;
+  const W = 128;
+  const H = 512;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#e5ddd0';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(130, 120, 106, 0.35)';
+  ctx.lineWidth = 2;
+  for (let y = 0; y < H; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  ctx.fillStyle = '#3b352f';
+  ctx.font = 'bold 42px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.textAlign = 'center';
+  ['深', '铁', '熙', '府'].forEach((ch, idx) => {
+    ctx.fillText(ch, W / 2, 212 + idx * 68);
+  });
+
+  cachedXifuPortalSignTex = new THREE.CanvasTexture(c);
+  cachedXifuPortalSignTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedXifuPortalSignTex;
+}
+
+/**
+ * High-Zone Illuminated Warm-White LED Dot-Matrix "熙府" Skyline Emblem (Photo 09!)
+ */
+export function getXifuLedSignTexture(): THREE.CanvasTexture {
+  if (cachedXifuLedSignTex) return cachedXifuLedSignTex;
+  const W = 128;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = '#fff5dc';
+  ctx.font = 'bold 74px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('熙', W / 2, 98);
+  ctx.fillText('府', W / 2, 206);
+
+  // Subtle LED dot-matrix grid overlay (Photo 09 close-up!)
+  ctx.strokeStyle = 'rgba(15, 22, 30, 0.42)';
+  ctx.lineWidth = 1.5;
+  for (let x = 0; x < W; x += 5) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y < H; y += 5) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  cachedXifuLedSignTex = new THREE.CanvasTexture(c);
+  cachedXifuLedSignTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedXifuLedSignTex;
 }

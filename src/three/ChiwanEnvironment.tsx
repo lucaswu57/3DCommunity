@@ -8,6 +8,8 @@ import {
   getMountainDetailTexture,
   getStadiumPitchTexture,
   getWaterNormalTexture,
+  getYucaiGateSignTexture,
+  getYucaiRedBrickGridTexture,
 } from './proceduralTextures';
 import { FacilityPOI } from '../data/communityData';
 
@@ -63,6 +65,13 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
   }, []);
 
   const contextBldgTex = useMemo(() => getContextBuildingTextures(), []);
+  const yucaiBrickTex = useMemo(() => {
+    const t = getYucaiRedBrickGridTexture().clone();
+    t.needsUpdate = true;
+    t.repeat.set(3, 1);
+    return t;
+  }, []);
+  const yucaiGateTex = useMemo(() => getYucaiGateSignTexture(), []);
 
   // Build Chiwan Mountain + Southwest Zuopaotai Hill + Smooth Natural Hong Kong Castle Peak Range (`屯门青山山脉`, Photos 01, 02, 12, 13!)
   const { mountainGeo, treeMatrices, zuopaotaiGeo, hkRidgeGeo } = useMemo(() => {
@@ -616,6 +625,24 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
         </mesh>
 
+        {/* 归航路 (Guihang Road — between 育才求真学校 and D地块商品房, Image 03!) */}
+        <mesh rotation={[-Math.PI / 2, 0, -1.35]} position={[342, 0.1, -8]} receiveShadow>
+          <planeGeometry args={[280, 16]} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+        </mesh>
+
+        {/* 南海大道 (Nanhai Avenue — behind 育才求真学校 & depot skylight canopy, Image 03!) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0.14]} position={[285, 0.12, -112]} receiveShadow>
+          <planeGeometry args={[520, 20]} />
+          <meshStandardMaterial map={roadTexMain} roughness={0.8} />
+        </mesh>
+
+        {/* 福佑路 (Fuyou Road — East of G/H地块, Image 03!) */}
+        <mesh rotation={[-Math.PI / 2, 0, -1.32]} position={[572, 0.1, -16]} receiveShadow>
+          <planeGeometry args={[290, 15]} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+        </mesh>
+
         {Array.from({ length: 16 }).map((_, idx) => {
           const lx = -220 + idx * 38;
           const lz = 138 - (lx - 35) * 0.11;
@@ -699,14 +726,15 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         </group>
       </group>
 
-      {/* Plot C Nine-Year School */}
+      {/* ================= 深圳市蛇口育才教育集团 · 育才求真学校 (Photos 06, 10, 11, 12 实景深度重建!) ================= */}
       <group
-        name="plot-c-school"
+        name="yucai-qiuzhen-school"
         onClick={(e) => {
           e.stopPropagation();
           onSelectFacility('c-plot-school');
         }}
       >
+        {/* Standard Blue Track & Striped Green Soccer Pitch */}
         <group position={[184, 0.35, 2]} rotation={[0, 0.22, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={[86, 168]} />
@@ -728,16 +756,28 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           ))}
         </group>
 
+        {/* Two Two-Tone Blue Basketball Courts + Tall White Diamond-Mesh Ball-Stop Fence (Photo 01 & Photo 06!) */}
         {[38, 69].map((bz, bi) => (
           <group key={bi} position={[146, 0.38, bz]} rotation={[0, 0.28, 0]}>
             <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
               <planeGeometry args={[19, 30]} />
-              <meshStandardMaterial color="#2a64a8" roughness={0.72} />
+              <meshStandardMaterial color="#2762a6" roughness={0.72} />
             </mesh>
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
               <planeGeometry args={[15, 26]} />
-              <meshStandardMaterial color="#3c82cf" roughness={0.68} />
+              <meshStandardMaterial color="#4c9be0" roughness={0.68} />
             </mesh>
+            {/* Tall White Diamond-Mesh Sports Fence surrounding Courts (Photo 01 foreground!) */}
+            <mesh position={[-9.5, 2.6, 0]}>
+              <boxGeometry args={[0.12, 5.2, 30]} />
+              <meshStandardMaterial color="#eef3f8" wireframe transparent opacity={0.65} />
+            </mesh>
+            {[-14, -7, 0, 7, 14].map((fz, fi) => (
+              <mesh key={fi} position={[-9.5, 2.6, fz]}>
+                <cylinderGeometry args={[0.09, 0.09, 5.3, 6]} />
+                <meshStandardMaterial color="#f5f8fc" />
+              </mesh>
+            ))}
             {[-12.5, 12.5].map((hz, hi) => (
               <mesh key={hi} position={[0, 2.8, hz]} castShadow>
                 <boxGeometry args={[1.8, 1.2, 0.15]} />
@@ -747,73 +787,182 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           </group>
         ))}
 
-        <group position={[268, 0, 16]} rotation={[0, 0.14, 0]}>
-          <mesh position={[0, 9, 0]} castShadow receiveShadow>
-            <boxGeometry args={[20, 18, 108]} />
-            <meshStandardMaterial
-              map={contextBldgTex.map}
-              color="#cf8663"
-              roughness={0.62}
-              emissiveMap={isNight ? contextBldgTex.emissiveMap : null}
-              emissive={isNight ? new THREE.Color('#ffd394') : new THREE.Color('#000000')}
-              emissiveIntensity={isNight ? 0.55 : 0}
-            />
+        {/* Undulating Red-Brick Micro-Mound Courtyard + Circular Emerald Turf Island (exact match to Photo 10!) */}
+        <group position={[232, 0.4, 22]} rotation={[0, 0.16, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+            <planeGeometry args={[38, 66]} />
+            <meshStandardMaterial color={isNight ? '#523029' : '#c97c6b'} roughness={0.74} />
           </mesh>
-          <mesh position={[0, 18.3, 0]}>
-            <boxGeometry args={[18, 0.6, 104]} />
-            <meshStandardMaterial color="#4e8c45" roughness={0.86} />
+          {/* Gentle Brick Play Mound (Photo 10 background mound) */}
+          <mesh position={[8, 0.45, -14]} scale={[1.8, 0.22, 1.3]} receiveShadow>
+            <sphereGeometry args={[7.5, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshStandardMaterial color={isNight ? '#59342c' : '#d48777'} roughness={0.72} />
+          </mesh>
+          {/* Vivid Circular Emerald Turf Island embedded in Red-Brick Courtyard (Photo 10 foreground!) */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-4, 0.08, 6]} receiveShadow>
+            <circleGeometry args={[11.5, 36]} />
+            <meshStandardMaterial color={isNight ? '#1f542c' : '#33a33f'} roughness={0.82} />
+          </mesh>
+        </group>
+
+        {/* Main Branching Red-Brick & White Box-Grid Academic Campus + White Louver Skybridges + Rooftop Sky-Park (Photos 06, 10, 11, 12!) */}
+        <group position={[272, 0, 14]} rotation={[0, 0.14, 0]}>
+          {/* Sunken Grey-Stone Landscaped Courtyard Apron (Photo 11 bottom!) */}
+          <mesh position={[0, 0.22, 0]} receiveShadow>
+            <boxGeometry args={[86, 0.44, 118]} />
+            <meshStandardMaterial color={isNight ? '#343c45' : '#aeb6bf'} roughness={0.72} />
           </mesh>
 
+          {/* 5 Branching Red-Brick & White Box-Grid Classroom Wings on Open 1F White Stilts */}
           {[
-            { pos: [-26, 8, -36] as [number, number, number], rot: 0.28, len: 52 },
-            { pos: [-24, 8, 6] as [number, number, number], rot: -0.22, len: 48 },
-            { pos: [26, 8, -24] as [number, number, number], rot: -0.26, len: 54 },
-            { pos: [26, 8, 26] as [number, number, number], rot: 0.2, len: 54 },
-            { pos: [0, 7, 58] as [number, number, number], rot: 1.52, len: 68 },
+            { pos: [-26, 0, -42] as [number, number, number], rot: 0.22, len: 52, w: 14.5 },
+            { pos: [-24, 0, -6] as [number, number, number], rot: -0.18, len: 50, w: 14.5 },
+            { pos: [24, 0, -30] as [number, number, number], rot: -0.24, len: 58, w: 15.0 },
+            { pos: [25, 0, 12] as [number, number, number], rot: 0.18, len: 58, w: 15.0 },
+            { pos: [6, 0, 50] as [number, number, number], rot: 0.08, len: 74, w: 15.5 },
           ].map((wing, wi) => (
             <group key={wi} position={wing.pos} rotation={[0, wing.rot, 0]}>
-              <mesh castShadow receiveShadow>
-                <boxGeometry args={[wing.len, 16, 15]} />
+              {/* 1F Open White/Grey Stilted Pilotis Level (3.6m high, Photo 10 bottom!) */}
+              <mesh position={[0, 1.8, 0]} castShadow>
+                <boxGeometry args={[wing.len - 4, 3.6, wing.w - 3.5]} />
+                <meshStandardMaterial color={isNight ? '#38404a' : '#dce1e8'} roughness={0.6} />
+              </mesh>
+              {/* 2F–5F Red-Brick & White Box-Grid Academic Body (14.8m high) */}
+              <mesh position={[0, 11.0, 0]} castShadow receiveShadow>
+                <boxGeometry args={[wing.len, 14.8, wing.w]} />
                 <meshStandardMaterial
-                  map={contextBldgTex.map}
-                  color={wi % 2 === 0 ? '#dfd0ba' : '#cc7d58'}
-                  roughness={0.6}
-                  emissiveMap={isNight ? contextBldgTex.emissiveMap : null}
+                  map={yucaiBrickTex}
+                  color={isNight ? '#8f655c' : '#ffffff'}
+                  roughness={0.62}
                   emissive={
                     selectedFacilityId === 'c-plot-school'
-                      ? new THREE.Color('#4f3c22')
+                      ? new THREE.Color('#4d2b22')
                       : isNight
-                      ? new THREE.Color('#ffd394')
+                      ? new THREE.Color('#3b281c')
                       : new THREE.Color('#000000')
                   }
-                  emissiveIntensity={isNight ? 0.55 : 0.3}
+                  emissiveIntensity={0.55}
                 />
               </mesh>
-              <mesh position={[0, 8.3, 0]}>
-                <boxGeometry args={[wing.len - 2.5, 0.5, 12.8]} />
-                <meshStandardMaterial color="#55944b" roughness={0.85} />
+              {/* Solid Red-Brick Perforated Gable End-Caps (Photo 10 left & Photo 12 top-left!) */}
+              {[-wing.len / 2 - 0.15, wing.len / 2 + 0.15].map((gx, gi) => (
+                <mesh key={gi} position={[gx, 11.0, 0]} castShadow>
+                  <boxGeometry args={[0.35, 15.2, wing.w + 0.2]} />
+                  <meshStandardMaterial color={isNight ? '#592922' : '#ab4535'} roughness={0.7} />
+                </mesh>
+              ))}
+              {/* Continuous Rooftop Sky-Park Garden (Terracotta Sky-Path + Green Turf + Rooftop Trees, Photo 06!) */}
+              <mesh position={[0, 18.6, 0]}>
+                <boxGeometry args={[wing.len - 1.2, 0.35, wing.w - 1.2]} />
+                <meshStandardMaterial color={isNight ? '#5c392e' : '#cc7d66'} roughness={0.75} />
+              </mesh>
+              <mesh position={[0, 18.85, 0]}>
+                <boxGeometry args={[wing.len - 5.0, 0.25, wing.w - 4.2]} />
+                <meshStandardMaterial color={isNight ? '#214d2b' : '#4fa147'} roughness={0.85} />
               </mesh>
             </group>
           ))}
+
+          {/* Iconic Pure-White Multi-Story Vertical-Louver Skybridge Spine & Open White Zig-Zag Staircase Core (Photo 11!) */}
+          <group position={[-1, 0, -4]}>
+            {/* Multi-Story White Connecting Spine */}
+            {[4.2, 7.8, 11.4, 15.0].map((sy, si) => (
+              <group key={si} position={[0, sy, 0]}>
+                <mesh castShadow receiveShadow>
+                  <boxGeometry args={[12.5, 0.65, 88]} />
+                  <meshStandardMaterial color={isNight ? '#8a94a0' : '#f2f5f9'} roughness={0.45} />
+                </mesh>
+                {/* Dense White Vertical Sunshade Louver Fins along Skybridge (Photo 11 center!) */}
+                {Array.from({ length: 18 }).map((_, fi) => (
+                  <React.Fragment key={fi}>
+                    <mesh position={[-6.1, 1.6, -38 + fi * 4.4]}>
+                      <boxGeometry args={[0.16, 2.8, 0.22]} />
+                      <meshStandardMaterial color={isNight ? '#838d99' : '#eef2f7'} roughness={0.45} />
+                    </mesh>
+                    <mesh position={[6.1, 1.6, -38 + fi * 4.4]}>
+                      <boxGeometry args={[0.16, 2.8, 0.22]} />
+                      <meshStandardMaterial color={isNight ? '#838d99' : '#eef2f7'} roughness={0.45} />
+                    </mesh>
+                  </React.Fragment>
+                ))}
+              </group>
+            ))}
+
+            {/* 5-Story Sculptural Pure-White Open Zig-Zag Staircase Core (Photo 11 center-right!) */}
+            <group position={[9.5, 9.5, 8]}>
+              <mesh castShadow>
+                <boxGeometry args={[7.2, 19.0, 7.2]} />
+                <meshStandardMaterial color={isNight ? '#8d97a3' : '#f5f8fc'} roughness={0.42} />
+              </mesh>
+              {[-6, -2, 2, 6].map((zy, zi) => (
+                <mesh key={zi} position={[0, zy, 3.7]} rotation={[0, 0, zi % 2 === 0 ? 0.26 : -0.26]}>
+                  <boxGeometry args={[6.4, 1.15, 0.4]} />
+                  <meshStandardMaterial color="#ffffff" roughness={0.4} />
+                </mesh>
+              ))}
+            </group>
+          </group>
+
+          {/* Ceremonial Red-Brick & Silver-Frame Main School Gate ("深圳市蛇口育才教育集团 · 育才求真学校", Photo 12!) */}
+          <group position={[-12, 3.6, 65]} rotation={[0, 0.05, 0]}>
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={[24, 7.2, 3.2]} />
+              <meshStandardMaterial color={isNight ? '#632d24' : '#bd523f'} roughness={0.65} />
+            </mesh>
+            <mesh position={[0, 0, 1.63]}>
+              <planeGeometry args={[23.8, 7.1]} />
+              <meshStandardMaterial map={yucaiGateTex} roughness={0.55} />
+            </mesh>
+            {/* Multi-Clustered Organic Rooftop Greenery behind School Gate Sign (Photo 12 top!) */}
+            {[-6.5, -2.2, 2.2, 6.5].map((tx, ti) => (
+              <group key={ti} position={[tx, 4.3, -0.6]}>
+                <mesh scale={[1.3, 0.75, 1.1]} castShadow>
+                  <icosahedronGeometry args={[1.45, 1]} />
+                  <meshStandardMaterial color={isNight ? '#214d2c' : '#4fa346'} roughness={0.84} />
+                </mesh>
+                <mesh position={[0.7, -0.2, 0.3]} scale={[0.9, 0.65, 0.9]}>
+                  <icosahedronGeometry args={[1.1, 1]} />
+                  <meshStandardMaterial color={isNight ? '#1b4024' : '#3d8737'} roughness={0.86} />
+                </mesh>
+              </group>
+            ))}
+          </group>
         </group>
+
+        {/* North Depot Faceted White Geometric Skylight Canopy behind School (Image 03 & Image 06 top-left!) */}
+        <mesh position={[235, 5.5, -82]} rotation={[0, 0.14, 0]} castShadow receiveShadow>
+          <boxGeometry args={[145, 5.0, 32]} />
+          <meshPhysicalMaterial color={isNight ? '#4c5968' : '#e4ebf2'} roughness={0.28} metalness={0.25} />
+        </mesh>
       </group>
 
-      {/* East TOD Context: Windowed D / G / H Plots */}
+      {/* East TOD Context: Sculptural White-Glass 文体中心 (Image 04 bottom-right!) + Windowed D / G / H Plots */}
       <group name="east-tod-plots">
         <mesh position={[450, 3.2, -18]} receiveShadow castShadow>
           <boxGeometry args={[230, 6.4, 175]} />
           <meshStandardMaterial color={isNight ? '#242d38' : '#d2cec6'} roughness={0.78} />
         </mesh>
-        <mesh position={[445, 11, -72]} castShadow>
-          <boxGeometry args={[56, 15, 42]} />
-          <meshPhysicalMaterial
-            color={isNight ? '#2d455c' : '#dce5ee'}
-            roughness={0.18}
-            metalness={0.25}
-            transparent
-            opacity={0.86}
-          />
-        </mesh>
+        {/* Sculptural Multi-Tier Cantilevered White-Glass 文体中心 (Image 04 bottom-right!) */}
+        <group position={[435, 6.4, -76]}>
+          <mesh position={[0, 4.2, 0]} castShadow>
+            <boxGeometry args={[52, 8.4, 38]} />
+            <meshPhysicalMaterial color={isNight ? '#354c63' : '#d8e2ec'} roughness={0.16} metalness={0.3} />
+          </mesh>
+          <mesh position={[-3, 11.2, 2]} rotation={[0, 0.06, 0]} castShadow>
+            <boxGeometry args={[58, 5.4, 40]} />
+            <meshPhysicalMaterial
+              color={isNight ? '#4c6b8a' : '#eef3f8'}
+              emissive={isNight ? '#8ab8e6' : '#000000'}
+              emissiveIntensity={isNight ? 0.45 : 0}
+              roughness={0.14}
+              metalness={0.25}
+            />
+          </mesh>
+          <mesh position={[2, 16.4, -1]} rotation={[0, -0.04, 0]} castShadow>
+            <boxGeometry args={[54, 4.8, 36]} />
+            <meshStandardMaterial color={isNight ? '#5d6c7d' : '#f5f8fc'} roughness={0.35} />
+          </mesh>
+        </group>
         {eastTodTowers.map((tw, idx) => (
           <group key={idx} position={tw.pos}>
             <mesh castShadow receiveShadow>
@@ -839,7 +988,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               />
             </mesh>
             {showLabels && tw.label && (
-              <Html position={[0, tw.size[1] / 2 + 11, 0]} center distanceFactor={360} zIndexRange={[8, 0]}>
+              <Html position={[0, tw.size[1] / 2 + 10, 0]} center zIndexRange={[8, 0]}>
                 <div className="scene-context-chip">{tw.label}</div>
               </Html>
             )}
@@ -864,10 +1013,10 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         ))}
       </group>
 
-      {/* Floating Geographic Context Labels */}
+      {/* Floating Geographic Context Labels (Fixed crisp screen-space typography — never bloats on close-ups!) */}
       {showLabels && (
         <>
-          <Html position={[-20, 125, -280]} center distanceFactor={420} zIndexRange={[8, 0]}>
+          <Html position={[-20, 125, -280]} center zIndexRange={[8, 0]}>
             <button
               type="button"
               className="scene-landmark-tag scene-landmark-mountain"
@@ -876,13 +1025,13 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               赤湾山生态山体
             </button>
           </Html>
-          <Html position={[-295, 84, 215]} center distanceFactor={420} zIndexRange={[8, 0]}>
+          <Html position={[-295, 84, 215]} center zIndexRange={[8, 0]}>
             <div className="scene-context-chip">左炮台山 & 山顶信号塔</div>
           </Html>
-          <Html position={[118, 285, -690]} center distanceFactor={620} zIndexRange={[8, 0]}>
+          <Html position={[118, 285, -690]} center zIndexRange={[8, 0]}>
             <div className="scene-context-chip">前海天际线 · 世茂前海中心</div>
           </Html>
-          <Html position={[192, 16, 124]} center distanceFactor={340} zIndexRange={[8, 0]}>
+          <Html position={[192, 14, 124]} center zIndexRange={[8, 0]}>
             <button
               type="button"
               className="scene-landmark-tag scene-landmark-metro"
@@ -891,26 +1040,38 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               12号线 · 左炮台东站
             </button>
           </Html>
-          <Html position={[235, 36, 12]} center distanceFactor={360} zIndexRange={[8, 0]}>
+          <Html position={[252, 32, 14]} center zIndexRange={[8, 0]}>
             <button
               type="button"
               className="scene-landmark-tag"
               onClick={() => onSelectFacility('c-plot-school')}
             >
-              C地块九年制学校（含运动场）
+              蛇口育才教育集团 · 育才求真学校
             </button>
           </Html>
-          <Html position={[-45, 22, 285]} center distanceFactor={440} zIndexRange={[8, 0]}>
+          <Html position={[-45, 22, 285]} center zIndexRange={[8, 0]}>
             <div className="scene-context-chip">赤湾集装箱码头 (SCT) · 远眺香港青山</div>
           </Html>
-          <Html position={[-35, 3, 134]} center distanceFactor={300} zIndexRange={[8, 0]}>
+          <Html position={[-35, 3, 134]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">赤湾路</div>
           </Html>
-          <Html position={[-148, 3, 45]} center distanceFactor={300} zIndexRange={[8, 0]}>
-            <div className="scene-road-label">营盘街（规划）</div>
+          <Html position={[225, 3, 112]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">文忠路</div>
           </Html>
-          <Html position={[-55, 6, -98]} center distanceFactor={300} zIndexRange={[8, 0]}>
-            <div className="scene-road-label">威武街（规划）</div>
+          <Html position={[342, 3, 28]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">归航路</div>
+          </Html>
+          <Html position={[275, 8, -112]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">南海大道</div>
+          </Html>
+          <Html position={[568, 4, 20]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">福佑路</div>
+          </Html>
+          <Html position={[-148, 3, 45]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">营盘路</div>
+          </Html>
+          <Html position={[-55, 6, -98]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">威武路</div>
           </Html>
         </>
       )}

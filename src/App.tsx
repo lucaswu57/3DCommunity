@@ -34,6 +34,46 @@ import { PilotisZoneDiagram } from './components/PilotisZoneDiagram';
 
 const REFERENCE_ARCHIVES = [
   {
+    title: '实拍 · 深圳市蛇口育才教育集团「育才求真学校」主校门',
+    src: '/references/shentie-xifu-plot-a/yucai-and-vistas/12-yucai-qiuzhen-school-main-gate-sign.jpg',
+    note: '东侧紧邻的公办九年一贯制名校：经典红砖墙体搭配银灰铝框门头、白色立体校徽大字与屋顶立体绿化。',
+  },
+  {
+    title: '实拍 · 育才求真学校红砖白框立面与微地形圆形草坪',
+    src: '/references/shentie-xifu-plot-a/yucai-and-vistas/10-yucai-qiuzhen-redbrick-grid-circular-lawn.jpg',
+    note: '红砖方格遮阳立面、纯白内凹眉板、底层架空通廊，衔接起伏的红砖微地形广场与圆形翠绿草坪岛。',
+  },
+  {
+    title: '实拍 · 育才求真学校纯白竖向百叶空中连廊与折线楼梯间',
+    src: '/references/shentie-xifu-plot-a/yucai-and-vistas/11-yucai-qiuzhen-white-louver-skybridge-stairs.jpg',
+    note: '多翼红砖教学楼通过多层纯白竖向百叶空中连廊、白色敞开折线楼梯塔及下沉庭院立体串联。',
+  },
+  {
+    title: '育才求真学校全景鸟瞰图（连续屋顶花园与运动场）',
+    src: '/references/shentie-xifu-plot-a/yucai-and-vistas/06-yucai-qiuzhen-school-aerial-rooftop-park.jpg',
+    note: '展示多翼风车状校园屋顶漫步生态花园、蓝色环形跑道足球场、双蓝球场及高围网。',
+  },
+  {
+    title: '实拍 · 奶黄圆弧退台幼儿园与双翼中央透空玻璃塔冠',
+    src: '/references/shentie-xifu-plot-a/yucai-and-vistas/01-cream-rounded-kindergarten-twin-crown-towers.jpg',
+    note: '前景为3层奶黄色圆弧转角退台幼儿园与球场白色菱形围网，背景为双翼对称玻璃塔冠与中央透空连梁。',
+  },
+  {
+    title: '实拍 · 赤湾路主入口「深铁熙府」巨型石材门楼与高区发光字',
+    src: '/references/shentie-xifu-plot-a/yucai-and-vistas/02-main-entrance-stone-portal-shentie-xifu.jpg',
+    note: '沿街主入口巨型米白洞石门柱镌刻“深铁熙府”与圆角古铜金属大挑檐。',
+  },
+  {
+    title: '实拍 · 高区点阵发光「熙府」标识与赤湾港暮色远景',
+    src: '/references/shentie-xifu-plot-a/yucai-and-vistas/09-rooftop-illuminated-xifu-sign-harbor-dusk.jpg',
+    note: '塔楼高区外立面暖白点阵发光“熙府”标识，与远方赤湾集装箱码头岸桥暮光交相辉映。',
+  },
+  {
+    title: '全盘正式市政路名规划鸟瞰图（赤湾路/文忠路/归航路等）',
+    src: '/references/shentie-xifu-plot-a/yucai-and-vistas/03-official-road-names-tod-master-aerial.jpg',
+    note: '标注营盘路、威武路、赤湾路、文忠路、南海大道、归航路及福佑路完整市政路网关系。',
+  },
+  {
     title: '最新1F架空层总平功能区分析图（棋牌室已全改为会客厅）',
     src: '/references/shentie-xifu-plot-a/pilotis/00-pilotis-master-layout.jpg',
     note: '《熙府A地块架空层平面图最新.pdf》总平页：涵盖插花区、儿童玩乐天地、台球/乒乓球室、瑜伽健身、青年自习室、四点半学堂及全部升级后的会客厅。',
