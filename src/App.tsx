@@ -64,9 +64,44 @@ const REFERENCE_ARCHIVES = [
     note: '浅米灰香槟色阶梯外立面、深灰铝框Low-E窗与深古铜色弧形金属挑檐大堂。',
   },
   {
-    title: '深铁熙府全盘山海 TOD 鸟瞰效果图',
-    src: '/references/shentie-xifu-plot-a/05-aerial-tod-context-chiwan-mountain.jpg',
-    note: '北依赤湾山、南临12号线左炮台东站与港口海景，东接C地块学校与D/G/H地块。',
+    title: '实拍 · 园林鸟瞰：蓝青双道跑道与双叶条带草坪花池',
+    src: '/references/shentie-xifu-plot-a/site-photos/03-courtyard-aerial-cyan-track-leaf-planters.jpg',
+    note: '高区俯拍银灰花岗岩条石广场、蓝青色 RUNNING 双道环形跑道及双叶形条带草坪花池。',
+  },
+  {
+    title: '实拍 · 粉花风铃木、每3层圆弧阶梯腰线与玻璃塔冠',
+    src: '/references/shentie-xifu-plot-a/site-photos/04-pink-trumpet-tree-stepped-facade-canopy.jpg',
+    note: '盛放的粉花风铃木、香槟古铜圆弧转角阶梯腰线与天空蓝玻璃幕墙塔冠。',
+  },
+  {
+    title: '实拍 · 蓝调暮色下的密集竖向古铜格栅弧形廊架',
+    src: '/references/shentie-xifu-plot-a/site-photos/05-dusk-curved-louver-pavilion-wet-stone.jpg',
+    note: '中央弧形会客廊架内嵌暖金灯带、竖向古铜格栅柱列、玻璃核心筒与石材地面暖光倒影。',
+  },
+  {
+    title: '实拍 · 窗间横向金属百叶与双色波浪不锈钢滑梯',
+    src: '/references/shentie-xifu-plot-a/site-photos/15-kids-slide-epdm-facade-louvers.jpg',
+    note: '近景展示4扇平开窗上方横向金属百叶格栅、圆弧腰线、古铜立柱庭院灯与不锈钢儿童滑梯。',
+  },
+  {
+    title: '实拍 · 社区东望「世茂前海中心」与赤湾学校里仁楼',
+    src: '/references/shentie-xifu-plot-a/site-photos/08-courtyard-qianhai-shimao-tower-vista.jpg',
+    note: '从园区石材广场北东向远眺 330m 扭转玻璃幕墙世茂前海中心与红砖里仁教学楼。',
+  },
+  {
+    title: '实拍 · 室内转角窗看左炮台山顶铁塔、储罐与港口落日',
+    src: '/references/shentie-xifu-plot-a/site-photos/09-interior-corner-window-zuopaotai-sunset.jpg',
+    note: '高区西南向转角视野：近看左炮台山苍翠山脊与山顶信号塔，远眺赤湾港岸桥与伶仃洋落日。',
+  },
+  {
+    title: '实拍 · 赤湾集装箱码头堆场、岸桥与对岸香港青山晚霞',
+    src: '/references/shentie-xifu-plot-a/site-photos/13-container-yard-stacks-hongkong-ridge.jpg',
+    note: '高区南向/西南向视野：多层彩色集装箱堆场、红白岸桥、海上蚝排矩阵及对岸香港屯门青山尖峰。',
+  },
+  {
+    title: '实拍 · 港湾金色暮光与妈湾三烟囱远景',
+    src: '/references/shentie-xifu-plot-a/site-photos/10-twilight-port-lights-mawan-chimneys.jpg',
+    note: '华灯初上时的赤湾港金辉海面与西侧标志性红白三烟囱天际线。',
   },
 ];
 
@@ -128,13 +163,8 @@ export const App: React.FC = () => {
     if (!preset) return;
     setBalconyMode(false);
     setActivePresetId(presetId);
-    if (presetId === 'pilotis-walk') {
-      setShowPilotisTags(true);
-      setUnitSelection((prev) => ({
-        unitId: prev?.unitId || 'unit-6',
-        floor: 1,
-        apartmentCode: prev?.apartmentCode || '03',
-      }));
+    if (presetId === 'sunset-harbor') {
+      setSolarHour(17.3);
     }
     setCameraGoal((prev) => ({
       position: preset.position,

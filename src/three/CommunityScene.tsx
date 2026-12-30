@@ -166,8 +166,8 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
 }) => {
   const solar = useMemo(() => computeShenzhenSun(solarHour, season), [solarHour, season]);
 
-  const bgHex = solar.isNight ? '#061428' : solar.isGoldenHour ? '#d89b6c' : '#cbe0f5';
-  const fogHex = solar.isNight ? '#08182e' : solar.isGoldenHour ? '#e0b38d' : '#d5e6f5';
+  const bgHex = solar.isNight ? '#0a192e' : solar.isGoldenHour ? '#df7f4e' : '#cbe0f5';
+  const fogHex = solar.isNight ? '#0d1e36' : solar.isGoldenHour ? '#e8986b' : '#d5e6f5';
 
   return (
     <Canvas
@@ -182,7 +182,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
       }}
     >
       <color attach="background" args={[bgHex]} />
-      <fog attach="fog" args={[fogHex, 460, 1850]} />
+      <fog attach="fog" args={[fogHex, 850, 2900]} />
 
       {/* Offline GPU HDR Environment Cubemap for PBR Glass, Metal & Water Reflections */}
       <ArchVizEnvironmentMap
@@ -253,6 +253,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
 
       <ChiwanEnvironment
         isNight={solar.isNight}
+        isGoldenHour={solar.isGoldenHour}
         showLabels={showLabels && !balconyMode}
         selectedFacilityId={selectedFacilityId}
         onSelectFacility={onSelectFacility}

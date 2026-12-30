@@ -13,6 +13,7 @@ import { FacilityPOI } from '../data/communityData';
 
 interface ChiwanEnvironmentProps {
   isNight: boolean;
+  isGoldenHour: boolean;
   showLabels: boolean;
   selectedFacilityId: string | null;
   onSelectFacility: (id: string) => void;
@@ -43,6 +44,7 @@ function sampleMountainHeight(x: number, z: number): number {
 
 export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
   isNight,
+  isGoldenHour,
   showLabels,
   selectedFacilityId,
   onSelectFacility,
@@ -56,14 +58,14 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
   const seaNormalTex = useMemo(() => {
     const t = getWaterNormalTexture().clone();
     t.needsUpdate = true;
-    t.repeat.set(42, 28);
+    t.repeat.set(48, 32);
     return t;
   }, []);
 
   const contextBldgTex = useMemo(() => getContextBuildingTextures(), []);
 
-  // Build Chiwan Mountain geometry + 1,750 blended fine-grained forest canopy clusters (no giant spheres!)
-  const { mountainGeo, treeMatrices } = useMemo(() => {
+  // Build Chiwan Mountain + Southwest Zuopaotai Hill + Smooth Natural Hong Kong Castle Peak Range (`屯门青山山脉`, Photos 01, 02, 12, 13!)
+  const { mountainGeo, treeMatrices, zuopaotaiGeo, hkRidgeGeo } = useMemo(() => {
     const width = 1560;
     const depth = 780;
     const segX = 148;
@@ -77,7 +79,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
     const cLow = new THREE.Color('#34683b');
     const cMid = new THREE.Color('#275430');
     const cHigh = new THREE.Color('#3c7344');
-    const cFoothill = new THREE.Color('#52704c');
+    const cRock = new THREE.Color('#5a5d54'); // Exposed cliff rock cut behind north boundary (Photo 05!)
     const tmp = new THREE.Color();
 
     const matrices: THREE.Matrix4[] = [];
@@ -95,10 +97,10 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
       const h = sampleMountainHeight(vx, vz);
       pos.setY(i, h - 0.3);
 
-      if (h < 4) {
-        tmp.copy(cLow).lerp(cFoothill, 0.35);
+      if (h < 16) {
+        tmp.copy(cRock).lerp(cLow, h / 16);
       } else if (h < 68) {
-        tmp.copy(cLow).lerp(cMid, (h - 4) / 64);
+        tmp.copy(cLow).lerp(cMid, (h - 16) / 52);
       } else {
         tmp.copy(cMid).lerp(cHigh, Math.min(1, (h - 68) / 110));
       }
@@ -106,12 +108,11 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
       colors[i * 3 + 1] = tmp.g;
       colors[i * 3 + 2] = tmp.b;
 
-      // Dense, realistic-scale mountain canopy clusters embedded into slope
-      if (h > 3.5 && h < 165 && vx > -480 && vx < 480 && vz > -560 && rnd() < 0.45) {
+      if (h > 4.5 && h < 165 && vx > -480 && vx < 480 && vz > -560 && rnd() < 0.45) {
         const jx = vx + (rnd() - 0.5) * 8;
         const jz = vz + (rnd() - 0.5) * 8;
         const jh = sampleMountainHeight(jx, jz);
-        if (jh > 3.2) {
+        if (jh > 4.0) {
           const sc = 0.65 + rnd() * 0.65;
           dummy.position.set(jx, jh + 1.4 * sc, jz);
           dummy.rotation.set((rnd() - 0.5) * 0.2, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.2);
@@ -121,10 +122,54 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         }
       }
     }
-
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geo.computeVertexNormals();
-    return { mountainGeo: geo, treeMatrices: matrices };
+
+    // Southwest Wooded Zuopaotai Coastal Hill (`左炮台山`, Photo 09, 10, 11: wooded hill jutting toward Chiwan Port!)
+    const zpGeo = new THREE.PlaneGeometry(340, 260, 44, 34);
+    zpGeo.rotateX(-Math.PI / 2);
+    const zPos = zpGeo.attributes.position;
+    for (let i = 0; i < zPos.count; i++) {
+      const lx = zPos.getX(i);
+      const lz = zPos.getZ(i);
+      const h =
+        54 * Math.exp(-(lx * lx) / (2 * 82 * 82) - (lz * lz) / (2 * 64 * 64)) +
+        Math.sin(lx * 0.05 + lz * 0.04) * 2.2;
+      zPos.setY(i, Math.max(0, h - 1.5));
+      if (h > 8 && rnd() < 0.48) {
+        const sc = 0.7 + rnd() * 0.55;
+        dummy.position.set(-295 + lx, h + 1.1, 215 + lz);
+        dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
+        dummy.scale.set(sc * 1.2, sc * 0.85, sc * 1.2);
+        dummy.updateMatrix();
+        matrices.push(dummy.matrix.clone());
+      }
+    }
+    zpGeo.computeVertexNormals();
+
+    // Smooth natural undulating mountain range across Lingdingyang (Hong Kong Castle Peak 583m + Deep Bay ridges!)
+    const hkGeo = new THREE.PlaneGeometry(2800, 380, 120, 22);
+    hkGeo.rotateX(-Math.PI / 2);
+    const hPos = hkGeo.attributes.position;
+    for (let i = 0; i < hPos.count; i++) {
+      const hx = hPos.getX(i);
+      const hz = hPos.getZ(i);
+      const envZ = Math.exp(-(hz * hz) / (2 * 95 * 95));
+      // Castle Peak prominent summit + flanking natural saddles & secondary ridges (Photo 01 silhouette!)
+      const castlePeak = 132 * Math.exp(-((hx + 95) * (hx + 95)) / (2 * 135 * 135));
+      const secondaryRight = 88 * Math.exp(-((hx - 240) * (hx - 240)) / (2 * 190 * 190));
+      const secondaryLeft = 94 * Math.exp(-((hx + 460) * (hx + 460)) / (2 * 220 * 220));
+      const farEast = 72 * Math.exp(-((hx - 660) * (hx - 660)) / (2 * 240 * 240));
+      const ridgeNoise =
+        Math.sin(hx * 0.014 + hz * 0.01) * 11 +
+        Math.cos(hx * 0.033 - hz * 0.02) * 5.5 +
+        Math.sin(hx * 0.068) * 2.4;
+      const yVal = Math.max(0, (24 + castlePeak + secondaryRight + secondaryLeft + farEast + ridgeNoise) * envZ - 4);
+      hPos.setY(i, yVal);
+    }
+    hkGeo.computeVertexNormals();
+
+    return { mountainGeo: geo, treeMatrices: matrices, zuopaotaiGeo: zpGeo, hkRidgeGeo: hkGeo };
   }, []);
 
   const forestRef = useRef<THREE.InstancedMesh>(null);
@@ -154,10 +199,9 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    seaNormalTex.offset.set(t * 0.012, t * 0.008);
+    seaNormalTex.offset.set(t * 0.011, t * 0.007);
     if (trainRef.current) {
-      const cycle = ((t * 28) % 640) - 240;
-      trainRef.current.position.x = cycle;
+      trainRef.current.position.x = ((t * 28) % 640) - 240;
     }
     if (carsEastRef.current) {
       carsEastRef.current.position.x = ((t * 18) % 520) - 260;
@@ -192,11 +236,21 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
     []
   );
 
+  // Oyster Raft Matrices (`伶仃洋海上蚝排矩阵`, Photos 01, 02, 12, 13!)
+  const oysterRafts = useMemo(() => {
+    const list: [number, number, number][] = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 7; c++) {
+        list.push([-320 + c * 92 + (r % 2) * 35, 0.08, 620 + r * 85]);
+      }
+    }
+    return list;
+  }, []);
+
   return (
     <group name="chiwan-environment">
-      {/* Base Urban Ground Plane */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.15, 0]} receiveShadow>
-        <planeGeometry args={[2800, 2400]} />
+        <planeGeometry args={[3400, 3000]} />
         <meshStandardMaterial color={isNight ? '#131a22' : '#c6cbc2'} roughness={0.9} />
       </mesh>
 
@@ -205,7 +259,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         <meshStandardMaterial color={isNight ? '#1a222c' : '#bcc2ba'} roughness={0.88} />
       </mesh>
 
-      {/* Chiwan Mountain Real Topographic Mesh with Dappled Forest Canopy Texture */}
+      {/* Chiwan Mountain Topographic Mesh */}
       <mesh
         geometry={mountainGeo}
         receiveShadow
@@ -225,7 +279,52 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         />
       </mesh>
 
-      {/* Instanced Subtropical Forest Canopy Embedded Naturally on Chiwan Mountain */}
+      {/* ================= 西南侧左炮台山岬角 + 山顶信号铁塔 + 白色储罐/锥顶筒仓群 (Photos 01, 02, 09!) ================= */}
+      <group position={[-295, 0, 215]}>
+        <mesh geometry={zuopaotaiGeo} receiveShadow castShadow>
+          <meshStandardMaterial map={mountainDetailTex} color={isNight ? '#172e20' : '#2d5c34'} roughness={0.88} />
+        </mesh>
+        {/* Hilltop Steel Lattice Communications / Radar Tower (Photo 09 center!) */}
+        <group position={[0, 53, 0]}>
+          <mesh position={[0, 11, 0]}>
+            <cylinderGeometry args={[0.45, 2.2, 22, 4, 4, true]} />
+            <meshStandardMaterial color="#8f98a3" wireframe />
+          </mesh>
+          <mesh position={[0, 23.5, 0]}>
+            <cylinderGeometry args={[0.12, 0.25, 6, 6]} />
+            <meshStandardMaterial color="#d8dee6" />
+          </mesh>
+          {isNight && (
+            <mesh position={[0, 26.8, 0]}>
+              <sphereGeometry args={[0.35, 8, 8]} />
+              <meshBasicMaterial color="#ff3b30" />
+            </mesh>
+          )}
+        </group>
+
+        {/* White Cylindrical Port Oil/Grain Storage Tanks & Conical-Roof Silos (Photos 01, 02, 09!) */}
+        {[
+          [-68, 22],
+          [-48, 26],
+          [-28, 32],
+          [78, 56],
+          [98, 58],
+          [118, 60],
+        ].map(([sx, sz], si) => (
+          <group key={si} position={[sx, 0, sz]}>
+            <mesh position={[0, 6.5, 0]} castShadow>
+              <cylinderGeometry args={[7.8, 7.8, 13, 20]} />
+              <meshStandardMaterial color={isNight ? '#586270' : '#e6ebf0'} roughness={0.52} />
+            </mesh>
+            <mesh position={[0, 15.2, 0]} castShadow>
+              <coneGeometry args={[8.0, 4.4, 20]} />
+              <meshStandardMaterial color={isNight ? '#4a5360' : '#d5dce3'} roughness={0.55} />
+            </mesh>
+          </group>
+        ))}
+      </group>
+
+      {/* Instanced Forest Canopy across Chiwan Mountain & Zuopaotai Hill */}
       <instancedMesh
         ref={forestRef}
         args={[undefined, undefined, treeMatrices.length]}
@@ -236,92 +335,196 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         <meshStandardMaterial color={isNight ? '#163320' : '#316939'} roughness={0.85} />
       </instancedMesh>
 
-      {/* South Coastline Promenade, Seawall & Normal-Mapped Rippling Lingdingyang Sea */}
-      <group>
-        <mesh position={[60, 0.7, 205]} receiveShadow>
-          <boxGeometry args={[1900, 1.8, 46]} />
-          <meshStandardMaterial color={isNight ? '#222b36' : '#b4bcc4'} roughness={0.78} />
+      {/* ================= 东北/北向远景天际线：330m 扭转玻璃幕墙「世茂前海中心」+ 赤湾学校红砖「里仁楼」(Photo 08!) ================= */}
+      <group name="qianhai-skyline">
+        {/* Iconic 330m Helical Twisted Tapered Skyscraper — 世茂前海中心 (Photo 08 center!) */}
+        <group position={[118, 0, -690]}>
+          {Array.from({ length: 14 }).map((_, seg) => {
+            const t = seg / 14;
+            const taper = 1 - t * 0.42;
+            const segH = 23.5;
+            return (
+              <mesh
+                key={seg}
+                position={[0, seg * segH + segH / 2, 0]}
+                rotation={[0, t * 0.78, 0]}
+                castShadow
+              >
+                <boxGeometry args={[38 * taper, segH + 0.4, 38 * taper]} />
+                <meshPhysicalMaterial
+                  color={isNight ? '#2a4663' : isGoldenHour ? '#f0c596' : '#a8c6de'}
+                  emissive={isNight ? '#588ec4' : isGoldenHour ? '#ffbe78' : '#000000'}
+                  emissiveIntensity={isNight ? 0.45 : isGoldenHour ? 0.25 : 0}
+                  roughness={0.08}
+                  metalness={0.55}
+                  envMapIntensity={1.8}
+                  clearcoat={1}
+                />
+              </mesh>
+            );
+          })}
+        </group>
+
+        {/* Neighboring Terracotta-Red Brick Academic Building (`赤湾学校·里仁楼`, Photo 08 right-middle!) */}
+        <group position={[168, 0, -128]} rotation={[0, -0.35, 0]}>
+          <mesh position={[0, 12, 0]} castShadow receiveShadow>
+            <boxGeometry args={[46, 24, 18]} />
+            <meshStandardMaterial color={isNight ? '#4f2c26' : '#b35c4d'} roughness={0.68} />
+          </mesh>
+          {[-14, -5, 4, 13].map((bx, bi) => (
+            <mesh key={bi} position={[bx, 12, 9.15]}>
+              <boxGeometry args={[5.4, 19, 0.3]} />
+              <meshStandardMaterial color={isNight ? '#6e7680' : '#e6e9ed'} roughness={0.55} />
+            </mesh>
+          ))}
+        </group>
+      </group>
+
+      {/* ================= 南向与西向赤湾集装箱码头 (SCT岸桥群 + 多色集装箱堆场 + 妈湾三烟囱 + 海上蚝排 + 对岸香港青山山脉!) ================= */}
+      <group name="chiwan-port-and-bay">
+        {/* Port Terminal Apron & Western Container Pier */}
+        <mesh position={[20, 0.7, 235]} receiveShadow>
+          <boxGeometry args={[1950, 1.8, 106]} />
+          <meshStandardMaterial color={isNight ? '#222b36' : '#aeb6bf'} roughness={0.76} />
         </mesh>
 
-        {/* Waterfront Stone Seawall Coping */}
-        <mesh position={[60, 1.75, 227.5]} receiveShadow>
-          <boxGeometry args={[1900, 0.45, 1.8]} />
-          <meshStandardMaterial color={isNight ? '#3c4552' : '#dce1e6'} roughness={0.6} />
+        {/* Western Jetty Finger Pier jutting into Lingdingyang (Photos 09, 10, 11, 13!) */}
+        <mesh position={[-420, 0.75, 420]} rotation={[0, 0.25, 0]} receiveShadow>
+          <boxGeometry args={[165, 1.8, 340]} />
+          <meshStandardMaterial color={isNight ? '#252e3a' : '#a8b0b9'} roughness={0.78} />
         </mesh>
 
-        {/* Coastal Green Park Belt */}
-        <mesh position={[60, 1.5, 188]} receiveShadow>
-          <boxGeometry args={[1450, 0.3, 15]} />
-          <meshStandardMaterial color={isNight ? '#1d3d2b' : '#538e4d'} roughness={0.85} />
-        </mesh>
+        {/* Mawan Power Plant 3 Iconic Red-and-White Striped Tall Chimneys (Photos 10 & 11 West-NW!) */}
+        {[-680, -645, -610].map((mx, mi) => (
+          <group key={mi} position={[mx, 0, 310 - mi * 28]}>
+            <mesh position={[0, 62, 0]}>
+              <cylinderGeometry args={[2.6, 4.6, 124, 14]} />
+              <meshStandardMaterial color={isNight ? '#6e7680' : '#dce2e8'} roughness={0.55} />
+            </mesh>
+            {[92, 106, 118].map((ry, ri) => (
+              <mesh key={ri} position={[0, ry, 0]}>
+                <cylinderGeometry args={[3.1 - ri * 0.15, 3.2 - ri * 0.15, 4.5, 14]} />
+                <meshStandardMaterial
+                  color="#c93b2b"
+                  emissive={isNight ? '#ff4230' : '#000000'}
+                  emissiveIntensity={isNight ? 0.8 : 0}
+                />
+              </mesh>
+            ))}
+          </group>
+        ))}
 
-        {/* Normal-Mapped Shimmering Lingdingyang / Chiwan Bay Ocean */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[60, -0.02, 1020]}>
-          <planeGeometry args={[2800, 1600]} />
-          <meshPhysicalMaterial
-            ref={seaMatRef}
-            normalMap={seaNormalTex}
-            normalScale={new THREE.Vector2(0.42, 0.42)}
-            color={isNight ? '#081a2e' : '#165a7a'}
-            roughness={0.11}
-            metalness={0.28}
-            clearcoat={0.95}
-            clearcoatRoughness={0.1}
-            envMapIntensity={1.55}
-          />
-        </mesh>
+        {/* Dense Multi-Color Shipping Container Stacks & Golden Terminal High-Mast Floodlights (Photos 10, 12, 13!) */}
+        {Array.from({ length: 14 }).map((_, ci) => {
+          const cx = -210 + (ci % 7) * 58;
+          const cz = 222 + Math.floor(ci / 7) * 28;
+          const palette = ['#265b8c', '#b84a39', '#2e7d5b', '#c78a36', '#8c3b4a', '#356f8c'];
+          return (
+            <group key={ci} position={[cx, 1.6, cz]}>
+              <mesh position={[0, 3.2, 0]} castShadow>
+                <boxGeometry args={[26, 6.4, 9.5]} />
+                <meshStandardMaterial color={palette[ci % palette.length]} roughness={0.68} />
+              </mesh>
+              <mesh position={[-3, 8.2, 0]} castShadow>
+                <boxGeometry args={[18, 3.6, 9.3]} />
+                <meshStandardMaterial color={palette[(ci + 2) % palette.length]} roughness={0.68} />
+              </mesh>
+              {/* Port High-Mast Golden Floodlights glowing at Sunset/Night (Photos 10, 11, 13!) */}
+              {ci % 2 === 0 && (
+                <group position={[16, 0, 5]}>
+                  <mesh position={[0, 13, 0]}>
+                    <cylinderGeometry args={[0.18, 0.35, 26, 6]} />
+                    <meshStandardMaterial color="#58626e" />
+                  </mesh>
+                  <mesh position={[0, 26.2, 0]}>
+                    <sphereGeometry args={[0.9, 8, 8]} />
+                    <meshStandardMaterial
+                      color="#ffe5a3"
+                      emissive="#ffaa33"
+                      emissiveIntensity={isNight || isGoldenHour ? 2.8 : 0}
+                    />
+                  </mesh>
+                </group>
+              )}
+            </group>
+          );
+        })}
 
-        {/* Distant Island Silhouettes across Lingdingyang (Nei Lingding / Dachan Island) */}
-        <mesh position={[-280, 18, 1250]} scale={[3.4, 0.55, 1.2]}>
-          <coneGeometry args={[65, 90, 7]} />
-          <meshStandardMaterial color={isNight ? '#0e1e33' : '#7ea3b8'} roughness={0.95} />
-        </mesh>
-        <mesh position={[420, 14, 1380]} scale={[4.2, 0.45, 1.3]}>
-          <coneGeometry args={[55, 80, 7]} />
-          <meshStandardMaterial color={isNight ? '#0e1e33' : '#86aabF'} roughness={0.95} />
-        </mesh>
-
-        {/* Detailed Chiwan Container Port Gantry Cranes & Container Stacks */}
-        {[-225, -150, -75].map((cx, idx) => (
-          <group key={idx} position={[cx, 1.4, 222]}>
-            {/* A-Frame Port Gantry Legs */}
-            <mesh position={[-1.4, 16, -3]} castShadow>
-              <boxGeometry args={[1.1, 32, 1.2]} />
-              <meshStandardMaterial color="#c94a3c" roughness={0.55} />
+        {/* 9 Red-and-White Port Gantry & Luffing Cranes along South & West Quays (Photos 01, 02, 12, 13!) */}
+        {[
+          [-455, 480],
+          [-435, 415],
+          [-415, 350],
+          [-230, 278],
+          [-165, 278],
+          [-100, 278],
+          [-35, 278],
+          [45, 278],
+          [115, 278],
+        ].map(([gx, gz], idx) => (
+          <group key={idx} position={[gx, 1.5, gz]} rotation={[0, gx < -350 ? -1.3 : 0, 0]}>
+            <mesh position={[-1.6, 17, -3.5]} castShadow>
+              <boxGeometry args={[1.1, 34, 1.2]} />
+              <meshStandardMaterial color="#c94336" roughness={0.5} />
             </mesh>
-            <mesh position={[1.4, 16, -3]} castShadow>
-              <boxGeometry args={[1.1, 32, 1.2]} />
-              <meshStandardMaterial color="#c94a3c" roughness={0.55} />
+            <mesh position={[1.6, 17, -3.5]} castShadow>
+              <boxGeometry args={[1.1, 34, 1.2]} />
+              <meshStandardMaterial color="#c94336" roughness={0.5} />
             </mesh>
-            <mesh position={[-1.4, 16, 4]} castShadow>
-              <boxGeometry args={[1.1, 32, 1.2]} />
-              <meshStandardMaterial color="#c94a3c" roughness={0.55} />
+            <mesh position={[-1.6, 17, 4.5]} castShadow>
+              <boxGeometry args={[1.1, 34, 1.2]} />
+              <meshStandardMaterial color="#c94336" roughness={0.5} />
             </mesh>
-            <mesh position={[1.4, 16, 4]} castShadow>
-              <boxGeometry args={[1.1, 32, 1.2]} />
-              <meshStandardMaterial color="#c94a3c" roughness={0.55} />
+            <mesh position={[1.6, 17, 4.5]} castShadow>
+              <boxGeometry args={[1.1, 34, 1.2]} />
+              <meshStandardMaterial color="#c94336" roughness={0.5} />
             </mesh>
-            {/* Horizontal Seaward Boom */}
-            <mesh position={[0, 28.5, 16]} rotation={[0.06, 0, 0]}>
-              <boxGeometry args={[3.2, 1.8, 48]} />
-              <meshStandardMaterial color="#e3e7ec" roughness={0.48} />
-            </mesh>
-            {/* Multi-Colored Shipping Container Stacks */}
-            <mesh position={[24, 3.2, -5]} castShadow>
-              <boxGeometry args={[18, 6.4, 7.5]} />
-              <meshStandardMaterial color={idx % 2 === 0 ? '#2b6194' : '#b85a38'} roughness={0.7} />
-            </mesh>
-            <mesh position={[22, 8.2, -5]} castShadow>
-              <boxGeometry args={[12, 3.6, 7.4]} />
-              <meshStandardMaterial color={idx % 2 === 0 ? '#378269' : '#c78c3c'} roughness={0.7} />
+            {/* Seaward Red-and-White Crane Boom */}
+            <mesh position={[0, 31, 18]} rotation={[-0.18, 0, 0]}>
+              <boxGeometry args={[3.0, 1.8, 52]} />
+              <meshStandardMaterial
+                color="#e8ecf0"
+                emissive={isNight ? '#ffae42' : '#000000'}
+                emissiveIntensity={isNight ? 0.55 : 0}
+                roughness={0.45}
+              />
             </mesh>
           </group>
         ))}
 
-        {/* Container Cargo Ship on Chiwan Bay */}
-        <group position={[165, 0.2, 470]} rotation={[0, 0.12, 0]}>
+        {/* Shimmering Lingdingyang / Shenzhen Bay Sea Surface (Golden-Rose at Sunset, Deep Cobalt at Night!) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 1180]}>
+          <planeGeometry args={[3400, 1900]} />
+          <meshPhysicalMaterial
+            ref={seaMatRef}
+            normalMap={seaNormalTex}
+            normalScale={new THREE.Vector2(0.38, 0.38)}
+            color={isNight ? '#081a2e' : isGoldenHour ? '#5c4d52' : '#185c7d'}
+            roughness={isGoldenHour ? 0.14 : 0.1}
+            metalness={0.34}
+            clearcoat={1}
+            clearcoatRoughness={0.09}
+            envMapIntensity={isGoldenHour ? 2.1 : 1.55}
+          />
+        </mesh>
+
+        {/* Offshore Oyster Raft Grids (`海上蚝排矩阵`, Photos 01, 02, 12, 13!) */}
+        {oysterRafts.map(([ox, oy, oz], oi) => (
+          <mesh key={oi} rotation={[-Math.PI / 2, 0, 0.08]} position={[ox, oy, oz]}>
+            <planeGeometry args={[48, 18]} />
+            <meshStandardMaterial
+              color={isNight ? '#101d2b' : isGoldenHour ? '#3b3235' : '#264859'}
+              roughness={0.75}
+              transparent
+              opacity={0.72}
+            />
+          </mesh>
+        ))}
+
+        {/* Anchored Container Vessel */}
+        <group position={[185, 0.2, 540]} rotation={[0, 0.12, 0]}>
           <mesh position={[0, 4, 0]}>
-            <boxGeometry args={[94, 8, 20]} />
+            <boxGeometry args={[96, 8, 20]} />
             <meshStandardMaterial color="#253445" roughness={0.62} />
           </mesh>
           <mesh position={[-30, 13.5, 0]}>
@@ -337,16 +540,32 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
             <meshStandardMaterial color="#ba563c" roughness={0.72} />
           </mesh>
         </group>
+
+        {/* ================= 对岸香港屯门青山 (Castle Peak 583m 自然连续山脊轮廓, Photos 01, 02, 12, 13!) ================= */}
+        <group position={[-220, 0, 1320]}>
+          {isGoldenHour && (
+            <mesh position={[-135, 136, 90]}>
+              <sphereGeometry args={[26, 24, 24]} />
+              <meshBasicMaterial color={new THREE.Color('#ffae42').multiplyScalar(2.4)} fog={false} />
+            </mesh>
+          )}
+          <mesh geometry={hkRidgeGeo}>
+            <meshStandardMaterial
+              color={isNight ? '#0d1b2e' : isGoldenHour ? '#3b2c3c' : '#6386a1'}
+              roughness={0.95}
+              fog={false}
+            />
+          </mesh>
+        </group>
       </group>
 
-      {/* Arterial Road Network + Animated Vehicles & Warm Night Streetlamps */}
+      {/* Arterial Road Network + Animated Vehicles & Warm Streetlamps */}
       <group name="road-network">
         <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[35, 0.08, 128]} receiveShadow>
           <planeGeometry args={[1180, 25]} />
           <meshStandardMaterial map={roadTexMain} roughness={0.8} />
         </mesh>
 
-        {/* Animated Traffic along Chiwan Road */}
         <group position={[35, 0.65, 128]} rotation={[0, 0.11, 0]}>
           <group ref={carsEastRef}>
             {[-90, 25, 145].map((cx, ci) => (
@@ -411,7 +630,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
                 <meshStandardMaterial
                   color="#f6e7c8"
                   emissive={isNight ? '#ffbe63' : '#000000'}
-                  emissiveIntensity={isNight ? 3.2 : 0}
+                  emissiveIntensity={isNight ? 2.6 : 0}
                 />
               </mesh>
             </group>
@@ -472,7 +691,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
             <meshStandardMaterial
               color="#c4a3ff"
               emissive="#a678f5"
-              emissiveIntensity={isNight ? 2.4 : 0.7}
+              emissiveIntensity={isNight ? 2.2 : 0.7}
               transparent
               opacity={0.8}
             />
@@ -480,7 +699,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         </group>
       </group>
 
-      {/* Plot C Nine-Year School (Detailed Classroom Facades, Bleacher Canopy, Basketball Hoops & Stadium) */}
+      {/* Plot C Nine-Year School */}
       <group
         name="plot-c-school"
         onClick={(e) => {
@@ -493,7 +712,6 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
             <planeGeometry args={[86, 168]} />
             <meshStandardMaterial map={pitchTex} roughness={0.76} />
           </mesh>
-          {/* Covered Spectator Stand Canopy on West Side of Track */}
           <mesh position={[-40, 4.2, 0]} castShadow>
             <boxGeometry args={[6.5, 6.8, 46]} />
             <meshStandardMaterial color="#e8e2d7" roughness={0.6} />
@@ -520,7 +738,6 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               <planeGeometry args={[15, 26]} />
               <meshStandardMaterial color="#3c82cf" roughness={0.68} />
             </mesh>
-            {/* Basketball Backboards */}
             {[-12.5, 12.5].map((hz, hi) => (
               <mesh key={hi} position={[0, 2.8, hz]} castShadow>
                 <boxGeometry args={[1.8, 1.2, 0.15]} />
@@ -581,7 +798,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         </group>
       </group>
 
-      {/* East TOD Context: Windowed D / G / H Plots & Cultural Center */}
+      {/* East TOD Context: Windowed D / G / H Plots */}
       <group name="east-tod-plots">
         <mesh position={[450, 3.2, -18]} receiveShadow castShadow>
           <boxGeometry args={[230, 6.4, 175]} />
@@ -613,7 +830,6 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
                 opacity={0.88}
               />
             </mesh>
-            {/* Rooftop Crown Trim on D/G/H Towers */}
             <mesh position={[0, tw.size[1] / 2 + 1.5, 0]}>
               <boxGeometry args={[tw.size[0] * 0.86, 3.0, tw.size[2] * 0.86]} />
               <meshStandardMaterial
@@ -631,7 +847,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         ))}
       </group>
 
-      {/* West Existing Chiwan Urban Neighborhood with Textured Windows */}
+      {/* West Existing Chiwan Urban Neighborhood */}
       <group name="west-chiwan-blocks">
         {westUrbanBlocks.map((b, idx) => (
           <mesh key={idx} position={b.pos} castShadow receiveShadow>
@@ -660,6 +876,12 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               赤湾山生态山体
             </button>
           </Html>
+          <Html position={[-295, 84, 215]} center distanceFactor={420} zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">左炮台山 & 山顶信号塔</div>
+          </Html>
+          <Html position={[118, 285, -690]} center distanceFactor={620} zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">前海天际线 · 世茂前海中心</div>
+          </Html>
           <Html position={[192, 16, 124]} center distanceFactor={340} zIndexRange={[8, 0]}>
             <button
               type="button"
@@ -678,8 +900,8 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               C地块九年制学校（含运动场）
             </button>
           </Html>
-          <Html position={[15, 10, 255]} center distanceFactor={440} zIndexRange={[8, 0]}>
-            <div className="scene-context-chip">赤湾港商业圈 · 远眺伶仃洋海景</div>
+          <Html position={[-45, 22, 285]} center distanceFactor={440} zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">赤湾集装箱码头 (SCT) · 远眺香港青山</div>
           </Html>
           <Html position={[-35, 3, 134]} center distanceFactor={300} zIndexRange={[8, 0]}>
             <div className="scene-road-label">赤湾路</div>

@@ -8,8 +8,10 @@ import {
   TOWER_UNITS,
 } from '../data/communityData';
 import {
+  getCyanTrackTexture,
   getOfficeCurtainTextures,
   getPodiumLandscapeTexture,
+  getPodiumRoughnessTexture,
   getWaterNormalTexture,
 } from './proceduralTextures';
 import { ResidentialTower, UnitSelection } from './ResidentialTower';
@@ -38,6 +40,8 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
   const waterMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
 
   const podiumStoneTex = useMemo(() => getPodiumLandscapeTexture(), []);
+  const podiumRoughTex = useMemo(() => getPodiumRoughnessTexture(), []);
+  const cyanTrackTex = useMemo(() => getCyanTrackTexture(), []);
   const poolNormalTex = useMemo(() => {
     const t = getWaterNormalTexture().clone();
     t.needsUpdate = true;
@@ -47,13 +51,13 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
 
   const {
     podiumGeo,
-    outerLawnGeo,
     centralLawnGeo,
     centralPoolGeo,
     centralPoolBorderGeo,
     eastPoolGeo,
     canopyGeo,
     gardenWalkwaysGeo,
+    leafPlanterGeo,
   } = useMemo(() => {
     const shape = new THREE.Shape();
     PARCEL_POLYGON.forEach(([px, pz], idx) => {
@@ -71,44 +75,18 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
     });
     pGeo.rotateX(-Math.PI / 2);
 
-    // Lush green perimeter & courtyard park base layer inset slightly inside podium
-    const outerLawn = new THREE.Shape();
-    const outerPts: [number, number][] = [
-      [-154, -12],
-      [-126, -48],
-      [-65, -84],
-      [8, -124],
-      [66, -144],
-      [130, -102],
-      [96, -42],
-      [108, 16],
-      [42, 86],
-      [-24, 96],
-      [-115, 68],
-      [-142, 18],
-    ];
-    outerLawn.moveTo(outerPts[0][0], -outerPts[0][1]);
-    for (let i = 1; i < outerPts.length; i++) {
-      const curr = outerPts[i];
-      const next = outerPts[(i + 1) % outerPts.length];
-      outerLawn.quadraticCurveTo(curr[0], -curr[1], (curr[0] + next[0]) / 2, -(curr[1] + next[1]) / 2);
-    }
-    outerLawn.closePath();
-    const olGeo = new THREE.ShapeGeometry(outerLawn, 28);
-    olGeo.rotateX(-Math.PI / 2);
-
-    // Central undulating sunshine lawn mound
+    // Lush manicured central lawn mound (Photo 06!)
     const lawn = new THREE.Shape();
     const lawnPts: [number, number][] = [
-      [-64, -26],
-      [-26, -48],
-      [18, -46],
-      [46, -20],
-      [38, 22],
-      [12, 52],
-      [-32, 56],
-      [-66, 28],
-      [-74, 0],
+      [-48, -22],
+      [-18, -38],
+      [16, -36],
+      [34, -14],
+      [28, 20],
+      [8, 44],
+      [-24, 46],
+      [-48, 24],
+      [-54, 0],
     ];
     lawn.moveTo(lawnPts[0][0], -lawnPts[0][1]);
     for (let i = 1; i < lawnPts.length; i++) {
@@ -120,20 +98,17 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
     const clGeo = new THREE.ShapeGeometry(lawn, 28);
     clGeo.rotateX(-Math.PI / 2);
 
-    // Winding turquoise reflection water stream / courtyard pools (CAD Page 1 & Image 01)
+    // Winding turquoise reflection pool in SW courtyard sector
     const buildPoolShape = (expand = 0) => {
       const pool = new THREE.Shape();
       const poolPts: [number, number][] = [
-        [-64 - expand, 10],
-        [-52 - expand, -16 - expand],
-        [-24, -22 - expand],
-        [2, -26 - expand],
-        [18 + expand, -14],
-        [6 + expand, 12],
-        [-18 + expand, 38 + expand],
-        [-42, 56 + expand],
-        [-66 - expand, 48 + expand],
-        [-72 - expand, 30],
+        [-64 - expand, 16],
+        [-54 - expand, 2 - expand],
+        [-36, 12 - expand],
+        [-22 + expand, 34],
+        [-38, 56 + expand],
+        [-64 - expand, 48 + expand],
+        [-70 - expand, 32],
       ];
       pool.moveTo(poolPts[0][0], -poolPts[0][1]);
       for (let i = 1; i < poolPts.length; i++) {
@@ -145,67 +120,73 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
       return pool;
     };
 
-    const cpGeo = new THREE.ExtrudeGeometry(buildPoolShape(0), { depth: 0.34, bevelEnabled: false });
+    const cpGeo = new THREE.ExtrudeGeometry(buildPoolShape(0), { depth: 0.3, bevelEnabled: false });
     cpGeo.rotateX(-Math.PI / 2);
 
-    const cpBorderGeo = new THREE.ExtrudeGeometry(buildPoolShape(1.4), {
-      depth: 0.24,
+    const cpBorderGeo = new THREE.ExtrudeGeometry(buildPoolShape(1.2), {
+      depth: 0.22,
       bevelEnabled: true,
-      bevelSize: 0.15,
+      bevelSize: 0.14,
       bevelThickness: 0.08,
     });
     cpBorderGeo.rotateX(-Math.PI / 2);
 
-    // East entrance stepped cascade water plaza (between Units 3, 4, 5)
+    // East entrance stepped cascade water plaza
     const ep = new THREE.Shape();
     ep.moveTo(46, 56);
     ep.lineTo(78, 72);
     ep.lineTo(96, 52);
     ep.lineTo(68, 34);
     ep.closePath();
-    const epGeo = new THREE.ExtrudeGeometry(ep, { depth: 0.36, bevelEnabled: false });
+    const epGeo = new THREE.ExtrudeGeometry(ep, { depth: 0.34, bevelEnabled: false });
     epGeo.rotateX(-Math.PI / 2);
 
-    // Central curved S-shaped bronze/timber lounge sky-canopy (Photo 04 & CAD Page 1!)
+    // Sweeping oval-boomerang dark-bronze overhang roof (Photos 04, 05, 06!)
     const cShape = new THREE.Shape();
-    cShape.absarc(0, 0, 21.5, -0.38, 2.38, false);
-    cShape.absarc(0, 0, 14.5, 2.38, -0.38, true);
+    cShape.absarc(0, 0, 22.0, -0.42, 2.42, false);
+    cShape.absarc(0, 0, 13.6, 2.42, -0.42, true);
     cShape.closePath();
     const cGeo = new THREE.ExtrudeGeometry(cShape, {
-      depth: 0.55,
+      depth: 0.42,
       bevelEnabled: true,
-      bevelSize: 0.22,
-      bevelThickness: 0.16,
+      bevelSize: 0.25,
+      bevelThickness: 0.14,
     });
     cGeo.rotateX(-Math.PI / 2);
 
-    // Warm granite & sandstone radial garden pathways linking all 8 unit lobbies (`新增大堂`) to central ring
+    // Leaf/Eye-shaped planter island geometry (Photo 03 twin striped grass planters!)
+    const leaf = new THREE.Shape();
+    leaf.moveTo(0, -8.8);
+    leaf.quadraticCurveTo(5.6, -4.0, 5.6, 0);
+    leaf.quadraticCurveTo(5.6, 4.0, 0, 8.8);
+    leaf.quadraticCurveTo(-5.6, 4.0, -5.6, 0);
+    leaf.quadraticCurveTo(-5.6, -4.0, 0, -8.8);
+    const lfGeo = new THREE.ExtrudeGeometry(leaf, { depth: 0.26, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.08 });
+    lfGeo.rotateX(-Math.PI / 2);
+
+    // Silver-grey granite plaza walkways linking all 8 unit lobbies
     const walkGeos: THREE.BufferGeometry[] = [];
     TOWER_UNITS.forEach((u) => {
-      const dx = -10 - u.position[0];
+      const dx = -8 - u.position[0];
       const dz = 4 - u.position[1];
       const len = Math.hypot(dx, dz);
       const ang = Math.atan2(dx, dz);
-      const pg = new THREE.PlaneGeometry(4.2, len * 0.68);
+      const pg = new THREE.PlaneGeometry(5.2, len * 0.72);
       pg.rotateX(-Math.PI / 2);
       pg.rotateY(ang);
-      pg.translate(
-        u.position[0] + dx * 0.36,
-        0,
-        u.position[1] + dz * 0.36
-      );
+      pg.translate(u.position[0] + dx * 0.36, 0, u.position[1] + dz * 0.36);
       walkGeos.push(pg);
     });
 
     return {
       podiumGeo: pGeo,
-      outerLawnGeo: olGeo,
       centralLawnGeo: clGeo,
       centralPoolGeo: cpGeo,
       centralPoolBorderGeo: cpBorderGeo,
       eastPoolGeo: epGeo,
       canopyGeo: cGeo,
       gardenWalkwaysGeo: walkGeos,
+      leafPlanterGeo: lfGeo,
     };
   }, []);
 
@@ -220,11 +201,10 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
     return { map: m, emissiveMap: em };
   }, []);
 
-  // Generate 195 multi-crown botanical canopy trees + 28 waterside King Palms + flowering shrub mounds!
-  const { canopyTrees, palmTrees, shrubMounds } = useMemo(() => {
+  // Multi-crown trees + Signature Blooming Pink Trumpet Trees (`粉花风铃木`, Photos 04, 14, 15!) + Fruiting Persimmon Trees (`Photo 08`) + Glowing Bronze Light Bollards (`Photos 05, 06, 07, 15`)
+  const { canopyTrees, pinkTrumpetTrees, shrubs, lightPillars } = useMemo(() => {
     const trees: { pos: [number, number, number]; scale: number; variant: number; rot: number }[] = [];
-    const palms: { pos: [number, number, number]; scale: number; rot: number }[] = [];
-    const shrubs: { pos: [number, number, number]; scale: [number, number, number] }[] = [];
+    const shrubList: { pos: [number, number, number]; scale: [number, number, number] }[] = [];
 
     let seed = 7717;
     const rnd = () => {
@@ -243,7 +223,7 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
       return inside;
     };
 
-    for (let attempt = 0; attempt < 1100 && trees.length < 195; attempt++) {
+    for (let attempt = 0; attempt < 1100 && trees.length < 185; attempt++) {
       const tx = -160 + rnd() * 298;
       const tz = -150 + rnd() * 266;
       if (!insideParcel(tx, tz)) continue;
@@ -253,12 +233,13 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
       );
       if (nearTower) continue;
 
-      if (tx > 54 && tz > 26) continue; // Kindergarten
-      if (tx < -25 && tz > 66) continue; // Metro Complex
-      // Keep central open sunshine lawn clear for views
-      if (Math.hypot(tx + 8, tz - 4) < 25) continue;
+      if (tx > 54 && tz > 26) continue;
+      if (tx < -25 && tz > 66) continue;
+      // Keep central lawn & twin leaf planters clear
+      if (Math.hypot(tx + 8, tz - 4) < 30) continue;
+      if (Math.hypot(tx + 44, tz + 18) < 16) continue;
 
-      const sc = 0.78 + rnd() * 0.68;
+      const sc = 0.76 + rnd() * 0.65;
       trees.push({
         pos: [tx, PODIUM_ELEVATION, tz],
         scale: sc,
@@ -266,42 +247,49 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         rot: rnd() * Math.PI * 2,
       });
 
-      if (attempt % 2 === 0 && shrubs.length < 130) {
-        shrubs.push({
+      if (attempt % 2 === 0 && shrubList.length < 140) {
+        shrubList.push({
           pos: [tx + (rnd() - 0.5) * 3.5, PODIUM_ELEVATION + 0.35, tz + (rnd() - 0.5) * 3.5],
-          scale: [1.5 + rnd() * 1.6, 0.55 + rnd() * 0.35, 1.4 + rnd() * 1.5],
+          scale: [1.6 + rnd() * 1.6, 0.55 + rnd() * 0.35, 1.5 + rnd() * 1.5],
         });
       }
     }
 
-    // Iconic Shenzhen Subtropical King Palms lining the central water stream & South Entrance Lobby
-    const palmCoords: [number, number][] = [
-      [-60, 14],
-      [-52, -4],
-      [-38, -16],
-      [-18, -21],
-      [6, -18],
-      [14, -4],
-      [-12, 32],
-      [-32, 48],
-      [-54, 46],
-      [10, 86],
-      [26, 84],
-      [12, 98],
-      [32, 96],
-      [56, -44],
-      [72, -56],
-      [84, -46],
+    // Blooming Pink Trumpet Trees (`粉花风铃木`, Photos 04, 14, 15!) at signature courtyard focal spots
+    const trumpetSpots: { pos: [number, number, number]; scale: number; rot: number }[] = [
+      { pos: [2, PODIUM_ELEVATION, 23], scale: 1.08, rot: 0.4 },     // Directly in front of curved central pavilion (Photo 04!)
+      { pos: [-26, PODIUM_ELEVATION, 20], scale: 1.0, rot: 1.2 },    // Beside kids stainless-steel slide playground (Photo 15!)
+      { pos: [16, PODIUM_ELEVATION, 60], scale: 0.96, rot: 2.1 },    // Near Unit 1 / Unit 2 corner (Photo 14!)
+      { pos: [-10, PODIUM_ELEVATION, -26], scale: 1.04, rot: 0.8 },  // South of Unit 6 lawn edge
+      { pos: [46, PODIUM_ELEVATION, -34], scale: 0.94, rot: 2.7 },   // East garden plaza
+      { pos: [-66, PODIUM_ELEVATION, -6], scale: 0.95, rot: 1.7 },   // West plaza near Unit 7
+      { pos: [14, PODIUM_ELEVATION, 88], scale: 1.02, rot: 0.5 },    // South entrance promenade
     ];
-    palmCoords.forEach(([px, pz], idx) => {
-      palms.push({
-        pos: [px, PODIUM_ELEVATION, pz],
-        scale: 0.9 + (idx % 3) * 0.14,
-        rot: idx * 1.1,
-      });
-    });
 
-    return { canopyTrees: trees, palmTrees: palms, shrubMounds: shrubs };
+    // Tall Bronze Cylindrical Landscape Light Pillars with Warm Amber Vertical Slots (Photos 05, 06, 07, 15!)
+    const pillars: [number, number][] = [
+      [-10, 22],
+      [14, 20],
+      [20, 6],
+      [-22, 14],
+      [-32, -8],
+      [-14, -30],
+      [18, -28],
+      [34, -4],
+      [10, 56],
+      [24, 72],
+      [12, 86],
+      [28, 86],
+      [-48, 22],
+      [56, -32],
+    ];
+
+    return {
+      canopyTrees: trees,
+      pinkTrumpetTrees: trumpetSpots,
+      shrubs: shrubList,
+      lightPillars: pillars,
+    };
   }, []);
 
   useFrame(({ clock }) => {
@@ -314,61 +302,114 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
 
   return (
     <group name="shentie-xifu-plot-a">
-      {/* ================= TOD 抬升石材园林盖板基座 (+5.2m Elevated Granite Podium Deck) ================= */}
+      {/* ================= TOD 抬升浅银灰花岗岩盖板广场 (+5.2m Honed Silver-Grey Granite Podium, Photos 03, 05, 07, 08!) ================= */}
       <mesh geometry={podiumGeo} receiveShadow castShadow>
         <meshStandardMaterial
           map={podiumStoneTex}
-          color={isNight ? '#444b54' : '#e6dfd3'}
-          roughness={0.74}
-          metalness={0.06}
+          roughnessMap={podiumRoughTex}
+          color={isNight ? '#58626e' : '#e6eaee'}
+          roughness={isNight ? 0.36 : 0.54}
+          metalness={0.08}
+          envMapIntensity={isNight ? 1.15 : 0.85}
         />
       </mesh>
 
-      {/* Podium Perimeter Architectural Glass & Champagne-Bronze Balustrade */}
-      <lineLoop position={[0, PODIUM_ELEVATION + 0.95, 0]}>
-        <bufferGeometry>
-          <bufferAttribute
-            attach="attributes-position"
-            count={PARCEL_POLYGON.length}
-            array={new Float32Array(PARCEL_POLYGON.flatMap(([px, pz]) => [px, 0, pz]))}
-            itemSize={3}
-          />
-        </bufferGeometry>
-        <lineBasicMaterial color={isNight ? '#e0b36a' : '#8c8376'} />
-      </lineLoop>
+      {/* Perimeter Park Greenbelt Patches (leaving silver-grey granite plazas open around towers as in Photo 03!) */}
+      {[
+        { pos: [-118, -42], r: 22 },
+        { pos: [-48, -86], r: 20 },
+        { pos: [26, -118], r: 24 },
+        { pos: [115, -96], r: 18 },
+        { pos: [-136, 18], r: 18 },
+      ].map((patch, pi) => (
+        <mesh
+          key={pi}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[patch.pos[0], PODIUM_ELEVATION + 0.07, patch.pos[1]]}
+          receiveShadow
+        >
+          <circleGeometry args={[patch.r, 24]} />
+          <meshStandardMaterial color={isNight ? '#1b3d28' : '#468740'} roughness={0.86} />
+        </mesh>
+      ))}
 
-      {/* Perimeter Park Greenbelt Layer */}
-      <mesh geometry={outerLawnGeo} position={[0, PODIUM_ELEVATION + 0.06, 0]} receiveShadow>
-        <meshStandardMaterial color={isNight ? '#1b3b27' : '#4a8a43'} roughness={0.88} />
-      </mesh>
-
-      {/* ================= “复山应海”中央阳光草坪 & 法线波纹镜面水院 ================= */}
+      {/* ================= 实拍同款核心园林：蓝青色双道跑道 + 双叶形条带草坪池 + 密集竖格栅弧形廊架 + 水滴雕塑亭 ================= */}
       <group
         onClick={(e) => {
           e.stopPropagation();
           onSelectFacility('central-garden');
         }}
       >
-        {/* Central Contoured Sunshine Lawn */}
-        <mesh geometry={centralLawnGeo} position={[0, PODIUM_ELEVATION + 0.11, 0]} receiveShadow>
+        {/* Central Contoured Sunshine Lawn (Photo 06!) */}
+        <mesh geometry={centralLawnGeo} position={[-6, PODIUM_ELEVATION + 0.1, 4]} receiveShadow>
           <meshStandardMaterial
-            color={isNight ? '#21472f' : '#5ea64f'}
+            color={isNight ? '#1f4a2e' : '#539c46'}
             roughness={0.84}
             emissive={selectedFacilityId === 'central-garden' ? '#1f4f32' : '#000000'}
           />
         </mesh>
 
-        {/* Stone Coping Rim around Winding Central Water Pool */}
-        <mesh geometry={centralPoolBorderGeo} position={[-6, PODIUM_ELEVATION + 0.05, 4]} receiveShadow>
+        {/* Signature Teal-Cyan Dual-Lane EPDM Jogging Track (`RUNNING >>>`, Photo 03 & Photo 07!) */}
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[-8, PODIUM_ELEVATION + 0.14, 4]}
+          receiveShadow
+        >
+          <ringGeometry args={[34.5, 38.2, 72]} />
           <meshStandardMaterial
-            color={isNight ? '#4d463c' : '#dfd7c8'}
-            emissive={isNight ? '#387894' : '#000000'}
-            emissiveIntensity={isNight ? 0.35 : 0}
-            roughness={0.48}
+            map={cyanTrackTex}
+            color={isNight ? '#267985' : '#ffffff'}
+            roughness={0.62}
           />
         </mesh>
 
-        {/* Winding Turquoise Courtyard Reflection Water Stream with Rippling Normal Map! */}
+        {/* Parallel Terracotta-Rose Brick Inner Garden Promenade Walk (Photo 03 top-left!) */}
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[-8, PODIUM_ELEVATION + 0.13, 4]}
+          receiveShadow
+        >
+          <ringGeometry args={[29.8, 33.4, 72, 1, 0.4, Math.PI * 1.45]} />
+          <meshStandardMaterial color={isNight ? '#5c4642' : '#b88f86'} roughness={0.7} />
+        </mesh>
+
+        {/* Twin Leaf/Eye-Shaped Striped Grass Planter Islands in Silver-Grey Granite Plaza (exact match to Photo 03!) */}
+        {[
+          { pos: [-52, -16] as [number, number], rot: 0.36 },
+          { pos: [-38, -24] as [number, number], rot: 0.12 },
+        ].map((lf, li) => (
+          <group
+            key={li}
+            position={[lf.pos[0], PODIUM_ELEVATION + 0.08, lf.pos[1]]}
+            rotation={[0, lf.rot, 0]}
+          >
+            {/* Dark Charcoal Basalt Planter Base */}
+            <mesh geometry={leafPlanterGeo} receiveShadow castShadow>
+              <meshStandardMaterial color={isNight ? '#282a2e' : '#3d3936'} roughness={0.78} />
+            </mesh>
+            {/* 5 Parallel Green Turf Strips with White Granite Divider Curbs (Photo 03!) */}
+            {[-5.2, -2.6, 0, 2.6, 5.2].map((sz, si) => {
+              const sw = (1 - Math.abs(sz) / 9.2) * 8.4;
+              return (
+                <group key={si} position={[0, 0.28, sz]}>
+                  <mesh receiveShadow>
+                    <boxGeometry args={[sw, 0.06, 1.55]} />
+                    <meshStandardMaterial color={isNight ? '#2b5732' : '#659e4c'} roughness={0.85} />
+                  </mesh>
+                  <mesh position={[0, 0.02, 0.82]}>
+                    <boxGeometry args={[sw + 0.1, 0.08, 0.16]} />
+                    <meshStandardMaterial color="#e8ecef" roughness={0.5} />
+                  </mesh>
+                </group>
+              );
+            })}
+          </group>
+        ))}
+
+        {/* Winding Turquoise Courtyard Reflection Pool */}
+        <mesh geometry={centralPoolBorderGeo} position={[-6, PODIUM_ELEVATION + 0.05, 4]} receiveShadow>
+          <meshStandardMaterial color={isNight ? '#4d545c' : '#dce1e6'} roughness={0.48} />
+        </mesh>
         <mesh geometry={centralPoolGeo} position={[-6, PODIUM_ELEVATION + 0.1, 4]} receiveShadow>
           <meshPhysicalMaterial
             ref={waterMatRef}
@@ -376,7 +417,7 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
             normalScale={new THREE.Vector2(0.35, 0.35)}
             color={isNight ? '#135a75' : '#259db8'}
             emissive={isNight ? '#156482' : '#0a3340'}
-            emissiveIntensity={isNight ? 1.05 : 0.22}
+            emissiveIntensity={isNight ? 0.95 : 0.2}
             roughness={0.07}
             metalness={0.18}
             clearcoat={1}
@@ -385,27 +426,14 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           />
         </mesh>
 
-        {/* Stepping-Stone Water Bridge across Central Stream */}
-        {[-5, -2.5, 0, 2.5, 5].map((sx, si) => (
-          <mesh
-            key={si}
-            position={[-28 + sx * 1.1, PODIUM_ELEVATION + 0.46, 36 - sx * 0.6]}
-            receiveShadow
-            castShadow
-          >
-            <boxGeometry args={[1.6, 0.14, 1.1]} />
-            <meshStandardMaterial color="#e6ded0" roughness={0.5} />
-          </mesh>
-        ))}
-
-        {/* East Entrance Stepped Waterfall & Reflection Plaza (Units 3, 4, 5) */}
+        {/* East Entrance Stepped Reflection Water Plaza */}
         <mesh geometry={eastPoolGeo} position={[0, PODIUM_ELEVATION + 0.12, 0]} receiveShadow>
           <meshPhysicalMaterial
             normalMap={poolNormalTex}
             normalScale={new THREE.Vector2(0.3, 0.3)}
             color={isNight ? '#135a75' : '#259db8'}
             emissive={isNight ? '#166887' : '#000000'}
-            emissiveIntensity={isNight ? 1.05 : 0}
+            emissiveIntensity={isNight ? 0.95 : 0}
             roughness={0.08}
             metalness={0.2}
             clearcoat={1}
@@ -413,93 +441,173 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           />
         </mesh>
 
-        {/* Central Curved Skywalk / Outdoor Lounge Pavilion (Photo 04 & CAD Page 1!) */}
-        <group position={[4, PODIUM_ELEVATION, 2]} rotation={[0, 0.45, 0]}>
-          {/* Teak Timber Deck Platform under Pavilion */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[2, 0.16, 4]} receiveShadow>
-            <ringGeometry args={[13.2, 22.2, 36, 1, -0.35, 2.75]} />
-            <meshStandardMaterial color={isNight ? '#4a3727' : '#a87d56'} roughness={0.68} />
-          </mesh>
-          <mesh geometry={canopyGeo} position={[0, 4.35, 0]} castShadow receiveShadow>
+        {/* ================= 实拍同款中央弧形竖向古铜格栅会客廊架 (Photos 04, 05, 06!) ================= */}
+        <group position={[4, PODIUM_ELEVATION, 3]} rotation={[0, 0.45, 0]}>
+          {/* Honed Warm Stone & Dark Wet-Slate Plaza Apron under Pavilion (Photo 05!) */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[1, 0.16, 4]} receiveShadow>
+            <ringGeometry args={[12.8, 22.8, 40, 1, -0.42, 2.84]} />
             <meshStandardMaterial
-              color="#262b32"
-              roughness={0.34}
-              metalness={0.62}
+              color={isNight ? '#383634' : '#c6c2bc'}
+              roughness={0.32}
+              metalness={0.12}
             />
           </mesh>
-          {/* Champagne Fascia Edge + Warm Recessed Cove Light Strip under Curved Canopy (Photo 04!) */}
-          <mesh position={[6, 4.22, 12]}>
-            <cylinderGeometry args={[12.8, 12.8, 0.14, 28, 1, false, 0, Math.PI * 0.85]} />
+
+          {/* Sweeping Dark-Bronze Roof + Warm Illuminated Champagne Soffit (Photos 05 & 06!) */}
+          <mesh geometry={canopyGeo} position={[0, 4.45, 0]} castShadow receiveShadow>
+            <meshStandardMaterial color="#252930" roughness={0.3} metalness={0.65} />
+          </mesh>
+          <mesh geometry={canopyGeo} position={[0, 4.3, 0]} scale={[0.985, 0.35, 0.985]}>
             <meshStandardMaterial
-              color="#ffe8bf"
-              emissive="#ffbd59"
-              emissiveIntensity={isNight ? 2.8 : 0.8}
+              color={isNight ? '#ffd08a' : '#c9b092'}
+              emissive={isNight ? '#ffad42' : '#000000'}
+              emissiveIntensity={isNight ? 0.85 : 0}
+              roughness={0.4}
+              metalness={0.25}
             />
           </mesh>
-          {[
-            [-14, 8],
-            [-6, 16],
-            [6, 17],
-            [15, 9],
-            [16, -2],
-          ].map(([cx, cz], ci) => (
-            <mesh key={ci} position={[cx, 2.18, cz]} castShadow>
-              <cylinderGeometry args={[0.22, 0.26, 4.35, 12]} />
-              <meshStandardMaterial color="#232830" metalness={0.65} roughness={0.3} />
+          {isNight && (
+            <pointLight position={[2, 3.6, 14]} intensity={22} distance={36} decay={1.6} color="#ffb957" />
+          )}
+
+          {/* Central Enclosed Cream-Stone & Floor-to-Ceiling Glass Elevator / Lounge Core (exact match to Photo 05 & Photo 06!) */}
+          <group position={[1.5, 2.2, 16.8]} rotation={[0, -0.1, 0]}>
+            <mesh position={[2.2, 0, 0]} castShadow receiveShadow>
+              <boxGeometry args={[4.2, 4.3, 4.8]} />
+              <meshStandardMaterial
+                color={isNight ? '#8a745a' : '#e6ddd0'}
+                emissive={isNight ? '#ffb85c' : '#000000'}
+                emissiveIntensity={isNight ? 0.35 : 0}
+                roughness={0.42}
+              />
             </mesh>
-          ))}
+            <mesh position={[-1.4, 0, 0]} castShadow>
+              <boxGeometry args={[3.0, 4.3, 4.6]} />
+              <meshPhysicalMaterial
+                color={isNight ? '#96c8e8' : '#7ba3bf'}
+                emissive={isNight ? '#ffca7a' : '#000000'}
+                emissiveIntensity={isNight ? 0.65 : 0}
+                roughness={0.08}
+                metalness={0.2}
+                transparent
+                opacity={0.78}
+              />
+            </mesh>
+          </group>
+
+          {/* Dense Clusters of Slender Vertical Bronze Louver Fins (`密集竖向古铜格栅柱`, Photo 05!) */}
+          {Array.from({ length: 28 }).map((_, li) => {
+            const ang = -0.32 + (li / 27) * 2.62;
+            // Leave clear openings while clustering 5-6 slender fins per bay as in Photo 05
+            if (li % 7 === 3 || li % 7 === 4) return null;
+            const rad = li % 2 === 0 ? 20.6 : 15.0;
+            return (
+              <mesh
+                key={li}
+                position={[Math.cos(ang) * rad, 2.2, -Math.sin(ang) * rad]}
+                castShadow
+              >
+                <boxGeometry args={[0.14, 4.4, 0.22]} />
+                <meshStandardMaterial color="#4a3c31" metalness={0.62} roughness={0.34} />
+              </mesh>
+            );
+          })}
+
+          {/* Curved Recessed Golden LED Cove Light Ribbon + Warm Ceiling Downlights (Photos 05 & 06!) */}
+          {Array.from({ length: 14 }).map((_, di) => {
+            const ang = -0.25 + (di / 13) * 2.48;
+            const rad = 17.8;
+            return (
+              <mesh
+                key={di}
+                position={[Math.cos(ang) * rad, 4.26, -Math.sin(ang) * rad]}
+              >
+                <cylinderGeometry args={[0.28, 0.28, 0.08, 12]} />
+                <meshStandardMaterial
+                  color="#fff0cc"
+                  emissive="#ffb84d"
+                  emissiveIntensity={isNight ? 2.6 : 0.7}
+                />
+              </mesh>
+            );
+          })}
         </group>
 
-        {/* 650m Jogging Ring Path (Terracotta/Warm Stone Track) & Radial Lobby Walkways */}
-        <mesh
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[-10, PODIUM_ELEVATION + 0.15, 4]}
-          receiveShadow
-        >
-          <ringGeometry args={[35.5, 39.8, 64]} />
-          <meshStandardMaterial color={isNight ? '#4a3d33' : '#c9b49b'} roughness={0.72} />
-        </mesh>
+        {/* ================= 双色波浪 EPDM 儿童游乐区 + 实拍不锈钢滑梯 (Photo 15 Bottom!) ================= */}
+        <group position={[-25, PODIUM_ELEVATION, 21]} rotation={[0, 0.5, 0]}>
+          {/* Sandy-Ochre & Ocean-Blue Wave EPDM Safety Surfacing */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.16, 0]} receiveShadow>
+            <circleGeometry args={[9.2, 32]} />
+            <meshStandardMaterial color={isNight ? '#6e5739' : '#deb87c'} roughness={0.72} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[2.2, 0.17, 1.4]} receiveShadow>
+            <circleGeometry args={[5.8, 28]} />
+            <meshStandardMaterial color={isNight ? '#1f4d6e' : '#3a84b8'} roughness={0.7} />
+          </mesh>
+          {/* Brushed Stainless-Steel Slide + Safety Handrail Bar (Photo 15 foreground!) */}
+          <mesh position={[-1.5, 0.55, 0]} receiveShadow castShadow>
+            <boxGeometry args={[2.2, 0.8, 1.6]} />
+            <meshStandardMaterial color="#e0be84" roughness={0.68} />
+          </mesh>
+          <mesh position={[1.1, 0.46, 0]} rotation={[0, 0, -0.26]} castShadow>
+            <boxGeometry args={[3.6, 0.14, 1.05]} />
+            <meshStandardMaterial color="#cfd6de" metalness={0.85} roughness={0.18} />
+          </mesh>
+          <mesh position={[-2.3, 1.3, 0]}>
+            <boxGeometry args={[0.08, 0.9, 1.05]} />
+            <meshStandardMaterial color="#dce2e8" metalness={0.88} roughness={0.16} wireframe />
+          </mesh>
+        </group>
+
+        {/* ================= 白色镂空水滴网壳雕塑亭 & “熙府”竖向发光导视精神堡垒 (Photo 07 Right!) ================= */}
+        <group position={[10, PODIUM_ELEVATION, 58]}>
+          {/* White Wireframe Teardrop / Cocoon Art Pavilion (Photo 07!) */}
+          <mesh position={[0, 3.2, 0]} scale={[1, 1.45, 1]}>
+            <coneGeometry args={[2.6, 4.8, 14, 4, true]} />
+            <meshStandardMaterial
+              color="#eef3f8"
+              emissive={isNight ? '#ffdba3' : '#000000'}
+              emissiveIntensity={isNight ? 0.45 : 0}
+              wireframe
+            />
+          </mesh>
+          {/* Champagne-Bronze Wayfinding Totem Stele (`熙府 样板房 >>>`, Photo 07 bottom-right!) */}
+          <group position={[8.5, 0, 14]}>
+            <mesh position={[0, 1.35, 0]} castShadow>
+              <boxGeometry args={[0.68, 2.7, 0.22]} />
+              <meshStandardMaterial color="#6e5744" metalness={0.5} roughness={0.38} />
+            </mesh>
+            <mesh position={[-0.28, 1.45, 0.12]}>
+              <boxGeometry args={[0.1, 1.6, 0.08]} />
+              <meshStandardMaterial
+                color="#ffe6b3"
+                emissive="#ffae38"
+                emissiveIntensity={isNight ? 2.6 : 0.4}
+              />
+            </mesh>
+          </group>
+        </group>
 
         {gardenWalkwaysGeo.map((wg, wi) => (
-          <mesh key={wi} geometry={wg} position={[0, PODIUM_ELEVATION + 0.13, 0]} receiveShadow>
-            <meshStandardMaterial color={isNight ? '#47423a' : '#d6cec0'} roughness={0.68} />
+          <mesh key={wi} geometry={wg} position={[0, PODIUM_ELEVATION + 0.12, 0]} receiveShadow>
+            <meshStandardMaterial color={isNight ? '#4f5761' : '#d6dce2'} roughness={0.52} />
           </mesh>
         ))}
 
-        {/* Waterside Teak Viewing Deck & Outdoor Kids Play Plaza */}
-        <mesh
-          rotation={[-Math.PI / 2, 0, 0]}
-          position={[-26, PODIUM_ELEVATION + 0.18, 22]}
-          receiveShadow
-        >
-          <circleGeometry args={[10.2, 32]} />
-          <meshStandardMaterial color={isNight ? '#4d3a29' : '#b88a5c'} roughness={0.68} />
-        </mesh>
-
-        {/* North Secondary Circular Drop-Off & Escalator Lobby Courtyard (between Units 5 & 6 from CAD Page 1!) */}
+        {/* North Secondary Circular Plaza (between Units 5 & 6) */}
         <group position={[3, PODIUM_ELEVATION, -58]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.16, 0]} receiveShadow>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.14, 0]} receiveShadow>
             <ringGeometry args={[5.5, 10.5, 32]} />
-            <meshStandardMaterial color={isNight ? '#4a453e' : '#ded6c8'} roughness={0.62} />
+            <meshStandardMaterial color={isNight ? '#4f565e' : '#dce1e6'} roughness={0.52} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.18, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.16, 0]}>
             <circleGeometry args={[5.4, 28]} />
             <meshStandardMaterial color="#4e9447" roughness={0.85} />
           </mesh>
         </group>
-
-        {/* South Ceremonial Axis Promenade */}
-        <mesh
-          rotation={[-Math.PI / 2, 0, 0.14]}
-          position={[18, PODIUM_ELEVATION + 0.14, 72]}
-          receiveShadow
-        >
-          <planeGeometry args={[16, 52]} />
-          <meshStandardMaterial color={isNight ? '#433e37' : '#d9d0c1'} roughness={0.62} />
-        </mesh>
       </group>
 
-      {/* ================= 南主入口双公共提升大堂 (Photo 04 Sweeping Dark-Bronze Canopy + CAD 公共提升大堂 1&2!) ================= */}
+      {/* ================= 南主入口双公共提升大堂 (Photo 04 Sweeping Dark-Bronze Canopy!) ================= */}
       <group
         position={[24, 0, 104]}
         rotation={[0, 0.13, 0]}
@@ -508,19 +616,17 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           onSelectFacility('main-lobby');
         }}
       >
-        {/* Multi-Step Granite Forecourt & Feature Water Wall at Street Level (0m) */}
         <mesh position={[0, 0.3, 7]} receiveShadow>
           <boxGeometry args={[36, 0.6, 13]} />
-          <meshStandardMaterial color={isNight ? '#3d3831' : '#e2dacc'} roughness={0.55} />
+          <meshStandardMaterial color={isNight ? '#454c54' : '#dce1e6'} roughness={0.48} />
         </mesh>
 
-        {/* Double-Height Ultra-Clear Warm-Lit Glass Escalator/Elevator Hall */}
         <mesh position={[0, 4.6, -2]} castShadow receiveShadow>
           <boxGeometry args={[24, 9.2, 11.5]} />
           <meshPhysicalMaterial
             color={isNight ? '#ffd48f' : '#9eb8cc'}
             emissive="#ffbe5c"
-            emissiveIntensity={isNight ? 1.65 : 0.28}
+            emissiveIntensity={isNight ? 1.5 : 0.25}
             roughness={0.08}
             metalness={0.2}
             transparent
@@ -529,7 +635,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           />
         </mesh>
 
-        {/* Sweeping Curved Dark-Bronze Aluminum Entrance Canopy Overhang (Photo 04!) */}
         <mesh position={[0, 9.35, 0.6]} castShadow>
           <cylinderGeometry args={[16.8, 17.6, 0.68, 36, 1, false, -Math.PI * 0.5, Math.PI]} />
           <meshStandardMaterial
@@ -539,18 +644,17 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
             emissive={selectedFacilityId === 'main-lobby' ? '#5e4726' : '#000000'}
           />
         </mesh>
-        {/* Warm Recessed Linear Cove Light under Lobby Canopy */}
         <mesh position={[0, 8.95, 3.4]}>
           <boxGeometry args={[20, 0.12, 3.8]} />
           <meshStandardMaterial
             color="#fff0d4"
             emissive="#ffc263"
-            emissiveIntensity={isNight ? 3.1 : 0.75}
+            emissiveIntensity={isNight ? 2.4 : 0.65}
           />
         </mesh>
       </group>
 
-      {/* ================= 物业服务用房 (North between Units 5 & 6) & 消防控制室 (West) ================= */}
+      {/* Service Rooms */}
       <group name="service-rooms">
         <mesh position={[2, PODIUM_ELEVATION + 3.2, -68]} rotation={[0, 0.38, 0]} castShadow receiveShadow>
           <boxGeometry args={[26, 6.4, 9.5]} />
@@ -566,7 +670,7 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         </mesh>
       </group>
 
-      {/* ================= 地铁综合楼 (SW Corner: 11F 3D Extruded Aluminum Grid Curtain-Wall Office Tower!) ================= */}
+      {/* ================= 地铁综合楼 (SW Corner: 11F 3D Extruded Aluminum Grid Curtain-Wall Office Tower) ================= */}
       <group
         position={[-60, 0, 94]}
         rotation={[0, 0.16, 0]}
@@ -575,7 +679,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           onSelectFacility('metro-complex');
         }}
       >
-        {/* Podium Base & Sunken/Rooftop Green Courtyard */}
         <mesh position={[0, 4.2, 0]} castShadow receiveShadow>
           <boxGeometry args={[56, 8.4, 34]} />
           <meshStandardMaterial color={isNight ? '#2b323b' : '#cfd5dc'} roughness={0.62} />
@@ -585,7 +688,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           <meshStandardMaterial color={isNight ? '#21452d' : '#589e4b'} roughness={0.85} />
         </mesh>
 
-        {/* 11-Story Reflective Curtain-Wall Office Tower (Photo 03 Bottom-Left!) */}
         <group position={[8, 25.5, -3]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[32, 35, 20]} />
@@ -599,14 +701,13 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
                   ? new THREE.Color('#ffffff')
                   : new THREE.Color('#000000')
               }
-              emissiveIntensity={isNight ? 0.95 : 0.3}
-              roughness={0.14}
-              metalness={0.62}
-              envMapIntensity={1.45}
+              emissiveIntensity={isNight ? 0.88 : 0.3}
+              roughness={0.12}
+              metalness={0.65}
+              envMapIntensity={1.5}
             />
           </mesh>
 
-          {/* 3D Protruding Architectural Silver-Grey Vertical Curtain-Wall Mullion Fins! */}
           {[-14, -10, -6, -2, 2, 6, 10, 14].map((mx, mi) => (
             <React.Fragment key={mi}>
               <mesh position={[mx, 0, 10.12]} castShadow>
@@ -619,7 +720,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
               </mesh>
             </React.Fragment>
           ))}
-          {/* Rooftop Parapet Crown & Mechanical Louver Box */}
           <mesh position={[0, 18.2, 0]} castShadow>
             <boxGeometry args={[32.8, 1.4, 20.8]} />
             <meshStandardMaterial color="#555e69" metalness={0.55} roughness={0.38} />
@@ -646,7 +746,7 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         )}
       </group>
 
-      {/* ================= A地块配建幼儿园 (SE Corner: 1栋9单元 3层现代木纹退台绿顶幼儿园!) ================= */}
+      {/* ================= A地块配建幼儿园 (1栋9单元 3层退台绿顶幼儿园) ================= */}
       <group
         position={[92, PODIUM_ELEVATION, 58]}
         rotation={[0, 0.24, 0]}
@@ -655,7 +755,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           onSelectFacility('kindergarten');
         }}
       >
-        {/* Outdoor Eco-Turf Yard + Colorful EPDM Kids Track & Play Pods */}
         <mesh position={[0, 0.14, 4]} receiveShadow>
           <boxGeometry args={[62, 0.28, 44]} />
           <meshStandardMaterial color={isNight ? '#244a32' : '#6cb054'} roughness={0.84} />
@@ -668,13 +767,11 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           <circleGeometry args={[6.2, 28]} />
           <meshStandardMaterial color="#58a8d8" roughness={0.7} />
         </mesh>
-        {/* Play Dome & Sandpit */}
         <mesh position={[8, 0.9, 12]} castShadow>
           <sphereGeometry args={[2.4, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
           <meshStandardMaterial color="#f0bc56" roughness={0.5} />
         </mesh>
 
-        {/* U-Shaped 3-Story Stepped Courtyard Building with Ribbon Windows & Wood Fins */}
         <mesh position={[0, 5.4, -10]} castShadow receiveShadow>
           <boxGeometry args={[52, 10.8, 13.4]} />
           <meshStandardMaterial
@@ -683,7 +780,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
             emissive={selectedFacilityId === 'kindergarten' ? '#4d3a1f' : isNight ? '#2e2418' : '#000000'}
           />
         </mesh>
-        {/* Ribbon Classroom Glass Strips on Kindergarten */}
         {[2.4, 5.8, 9.0].map((ky, ki) => (
           <mesh key={ki} position={[0, ky, -3.22]}>
             <boxGeometry args={[46, 1.85, 0.18]} />
@@ -696,7 +792,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
             />
           </mesh>
         ))}
-        {/* Horizontal Warm Timber Sunshade Cornices */}
         {[3.6, 7.2, 10.7].map((cy, ci) => (
           <mesh key={ci} position={[0, cy, -3.0]} castShadow>
             <boxGeometry args={[53.2, 0.36, 1.2]} />
@@ -708,7 +803,6 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           <boxGeometry args={[12.4, 8.4, 24]} />
           <meshStandardMaterial color={isNight ? '#4a4339' : '#e8dac5'} roughness={0.6} />
         </mesh>
-        {/* Rooftop Ecological Gardens */}
         <mesh position={[0, 11.0, -10]}>
           <boxGeometry args={[48, 0.4, 10.5]} />
           <meshStandardMaterial color={isNight ? '#22472e' : '#5ba34c'} roughness={0.86} />
@@ -734,85 +828,120 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         )}
       </group>
 
-      {/* ================= 多冠层亚热带植物群落（乔木 + 大王椰棕榈 + 灌木花境 + 夜景暖光庭院灯） ================= */}
+      {/* ================= 实拍植物与发光立柱庭院灯（粉花风铃木 + 挂果乔木 + 多冠层常绿树 + 古铜竖槽庭院灯） ================= */}
       <group name="botanical-courtyard-vegetation">
-        {/* Multi-Crown Subtropical Banyan / Camphor Canopy Trees */}
+        {/* Signature Blooming Pink Trumpet Trees (`粉花风铃木`, Airy Multi-Branch Blossoms, Photos 04, 14, 15!) */}
+        {pinkTrumpetTrees.map((pt, idx) => (
+          <group key={`pink-${idx}`} position={pt.pos} scale={pt.scale} rotation={[0, pt.rot, 0]}>
+            {/* Main Pale Trunk + 3 Forked Ascending Branches */}
+            <mesh position={[0, 1.35, 0]} castShadow>
+              <cylinderGeometry args={[0.11, 0.2, 2.7, 7]} />
+              <meshStandardMaterial color="#bfb6a8" roughness={0.85} />
+            </mesh>
+            {[
+              { pos: [0.45, 3.1, 0.25] as [number, number, number], rot: [0.18, 0, -0.32] as [number, number, number] },
+              { pos: [-0.42, 3.15, -0.2] as [number, number, number], rot: [-0.15, 0, 0.3] as [number, number, number] },
+              { pos: [0.05, 3.25, -0.38] as [number, number, number], rot: [-0.28, 0, -0.05] as [number, number, number] },
+            ].map((br, bi) => (
+              <mesh key={`br-${bi}`} position={br.pos} rotation={br.rot} castShadow>
+                <cylinderGeometry args={[0.05, 0.09, 2.1, 6]} />
+                <meshStandardMaterial color="#c7beb0" roughness={0.85} />
+              </mesh>
+            ))}
+            {/* Tree-Support Tripod Struts (Photos 04 & 15) */}
+            {[0, 2.1, 4.2].map((ang, si) => (
+              <mesh
+                key={si}
+                position={[Math.cos(ang) * 0.46, 0.85, Math.sin(ang) * 0.46]}
+                rotation={[Math.sin(ang) * 0.35, 0, -Math.cos(ang) * 0.35]}
+              >
+                <cylinderGeometry args={[0.025, 0.025, 1.9, 5]} />
+                <meshStandardMaterial color="#2b3036" />
+              </mesh>
+            ))}
+            {/* 11 Delicate Airy Sakura-Pink Blossom Sprigs */}
+            {[
+              [0, 4.7, 0, 0.72],
+              [1.15, 4.15, 0.55, 0.66],
+              [-1.1, 4.25, -0.45, 0.64],
+              [0.55, 5.15, -0.65, 0.6],
+              [-0.65, 3.85, 0.88, 0.58],
+              [1.55, 4.55, -0.25, 0.52],
+              [-1.45, 4.65, 0.35, 0.54],
+              [0.25, 4.3, 1.25, 0.56],
+              [-0.25, 4.85, -1.15, 0.55],
+              [0.88, 3.7, -0.85, 0.5],
+              [-0.85, 5.2, 0.45, 0.5],
+            ].map(([bx, by, bz, br], bi) => (
+              <mesh key={bi} position={[bx, by, bz]} scale={[1.15, 0.82, 1.1]} castShadow>
+                <icosahedronGeometry args={[br, 1]} />
+                <meshStandardMaterial
+                  color={isNight ? '#965479' : bi % 2 === 0 ? '#e87ea9' : '#f59ec4'}
+                  roughness={0.74}
+                />
+              </mesh>
+            ))}
+            {idx === 2 && (
+              <mesh position={[1.4, 0.42, 0.9]} castShadow>
+                <cylinderGeometry args={[0.18, 0.22, 0.78, 10]} />
+                <meshStandardMaterial color="#c9302c" roughness={0.4} />
+              </mesh>
+            )}
+          </group>
+        ))}
+
+        {/* Tall Bronze Cylindrical Landscape Light Pillars with Glowing Vertical Amber Light Slots (Photos 05, 06, 07, 15!) */}
+        {lightPillars.map(([lx, lz], idx) => (
+          <group key={`pillar-${idx}`} position={[lx, PODIUM_ELEVATION, lz]}>
+            <mesh position={[0, 1.45, 0]} castShadow>
+              <cylinderGeometry args={[0.13, 0.14, 2.9, 10]} />
+              <meshStandardMaterial color="#4f3f32" metalness={0.65} roughness={0.32} />
+            </mesh>
+            <mesh position={[0, 1.95, 0]}>
+              <cylinderGeometry args={[0.142, 0.142, 1.05, 10]} />
+              <meshStandardMaterial
+                color="#ffe6b5"
+                emissive="#ffaa33"
+                emissiveIntensity={isNight ? 2.55 : 0.25}
+              />
+            </mesh>
+          </group>
+        ))}
+
+        {/* Multi-Crown Evergreen Banyan / Camphor / Fruiting Persimmon Canopy Trees */}
         {canopyTrees.map((tr, idx) => {
           const cMain = isNight
             ? '#1b3d28'
             : tr.variant === 0
-            ? '#38783f'
+            ? '#35733c'
             : tr.variant === 1
-            ? '#498c4b'
-            : '#2d6837';
-          const cLight = isNight ? '#234a31' : '#5ca356';
+            ? '#468748'
+            : '#2c6335';
+          const cLight = isNight ? '#234a31' : '#589e52';
           return (
             <group key={idx} position={tr.pos} scale={tr.scale} rotation={[0, tr.rot, 0]}>
-              {/* Tapered Trunk + Branch Forks */}
               <mesh position={[0, 1.8, 0]} castShadow>
-                <cylinderGeometry args={[0.16, 0.3, 3.6, 7]} />
-                <meshStandardMaterial color="#574435" roughness={0.9} />
+                <cylinderGeometry args={[0.15, 0.28, 3.6, 7]} />
+                <meshStandardMaterial color="#59483a" roughness={0.9} />
               </mesh>
-              {/* 3 Overlapping Organic Foliage Clusters instead of a single lollipop ball! */}
               <mesh position={[0, 4.3, 0]} scale={[1.25, 0.88, 1.18]} castShadow receiveShadow>
-                <icosahedronGeometry args={[2.1, 1]} />
+                <icosahedronGeometry args={[2.05, 1]} />
                 <meshStandardMaterial color={cMain} roughness={0.84} />
               </mesh>
               <mesh position={[1.15, 3.85, 0.65]} scale={[0.95, 0.78, 0.95]} castShadow>
-                <icosahedronGeometry args={[1.65, 1]} />
+                <icosahedronGeometry args={[1.6, 1]} />
                 <meshStandardMaterial color={cLight} roughness={0.82} />
               </mesh>
               <mesh position={[-1.05, 3.95, -0.55]} scale={[0.92, 0.75, 0.92]} castShadow>
-                <icosahedronGeometry args={[1.55, 1]} />
+                <icosahedronGeometry args={[1.5, 1]} />
                 <meshStandardMaterial color={cMain} roughness={0.85} />
               </mesh>
-
-              {/* Warm Landscape Bollard Light every 8th tree */}
-              {isNight && idx % 8 === 0 && (
-                <mesh position={[1.2, 0.52, 0.9]}>
-                  <cylinderGeometry args={[0.12, 0.14, 0.95, 8]} />
-                  <meshStandardMaterial
-                    color="#ffe4b5"
-                    emissive="#ffbe5e"
-                    emissiveIntensity={2.6}
-                  />
-                </mesh>
-              )}
             </group>
           );
         })}
 
-        {/* Waterside & Entrance Subtropical King Palms (`大王椰`) */}
-        {palmTrees.map((pl, idx) => (
-          <group key={`palm-${idx}`} position={pl.pos} scale={pl.scale} rotation={[0, pl.rot, 0]}>
-            <mesh position={[0, 3.4, 0]} castShadow>
-              <cylinderGeometry args={[0.15, 0.28, 6.8, 8]} />
-              <meshStandardMaterial color="#8c7d6b" roughness={0.85} />
-            </mesh>
-            {[0, 1, 2, 3, 4, 5].map((fi) => (
-              <mesh
-                key={fi}
-                position={[
-                  Math.cos((fi * Math.PI) / 3) * 1.45,
-                  6.65,
-                  Math.sin((fi * Math.PI) / 3) * 1.45,
-                ]}
-                rotation={[
-                  Math.sin((fi * Math.PI) / 3) * 0.42,
-                  (fi * Math.PI) / 3,
-                  -Math.cos((fi * Math.PI) / 3) * 0.42,
-                ]}
-                castShadow
-              >
-                <boxGeometry args={[2.8, 0.12, 0.62]} />
-                <meshStandardMaterial color={isNight ? '#214d2e' : '#4a9445'} roughness={0.76} />
-              </mesh>
-            ))}
-          </group>
-        ))}
-
         {/* Manicured Dark-Green Shrub Mounds */}
-        {shrubMounds.map((sh, idx) => (
+        {shrubs.map((sh, idx) => (
           <mesh key={`shrub-${idx}`} position={sh.pos} scale={sh.scale} receiveShadow>
             <icosahedronGeometry args={[0.75, 1]} />
             <meshStandardMaterial color={isNight ? '#173623' : '#2e6b35'} roughness={0.88} />
