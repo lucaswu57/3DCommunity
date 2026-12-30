@@ -34,6 +34,31 @@ import { PilotisZoneDiagram } from './components/PilotisZoneDiagram';
 
 const REFERENCE_ARCHIVES = [
   {
+    title: '赤湾运动公园方案总平图（薄片山拆除新建 20,000㎡ 体育公园）',
+    src: '/references/shentie-xifu-plot-a/sports-park/02-sports-park-master-plan.jpg',
+    note: '涵盖840m空中慢跑连桥、25m“海上升明月”圆环地标、2篮+2网+极限滑板碗池、2片五人足球场及300㎡伴山草坪剧场。',
+  },
+  {
+    title: '隔声棚顶高线公园与 A/C/D 地块立体串联鸟瞰',
+    src: '/references/shentie-xifu-plot-a/sports-park/01-highline-park-acd-connection.jpg',
+    note: '隔声棚顶高线公园直接设置 A 地块人行入口，将深铁熙府人才房、育才求真学校、运动公园与文体中心无缝串联。',
+  },
+  {
+    title: '运动公园中心地标 ·「海上升明月」夜间星光投影效果',
+    src: '/references/shentie-xifu-plot-a/sports-park/05-moon-over-chiwan-ring-night.jpg',
+    note: '位于归航路山海视觉通廊主入口的25m发光圆环构筑物与镜面水池倒影。',
+  },
+  {
+    title: '栖山海境 · 600m 悬崖架空登山栈道与钢锈板观海挑台',
+    src: '/references/shentie-xifu-plot-a/sports-park/07-cliff-corten-sea-viewing-deck.jpg',
+    note: '山体阶梯复绿后新建的镀锌格栅之字形悬崖栈道、仿集装箱压型钢锈板观海挑台，直通218.3m文天祥山顶观景台。',
+  },
+  {
+    title: '栖山海境 · 登山栈道总路线与边坡复绿图',
+    src: '/references/shentie-xifu-plot-a/sports-park/06-mountain-hiking-plank-trail-map.jpg',
+    note: '250m崖壁架空段 + 350m生态镀锌格栅段 + 200m手作步道完整登顶动线。',
+  },
+  {
     title: '实拍 · 深圳市蛇口育才教育集团「育才求真学校」主校门',
     src: '/references/shentie-xifu-plot-a/yucai-and-vistas/12-yucai-qiuzhen-school-main-gate-sign.jpg',
     note: '东侧紧邻的公办九年一贯制名校：经典红砖墙体搭配银灰铝框门头、白色立体校徽大字与屋顶立体绿化。',

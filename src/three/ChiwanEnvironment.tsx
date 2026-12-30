@@ -12,6 +12,7 @@ import {
   getYucaiRedBrickGridTexture,
 } from './proceduralTextures';
 import { FacilityPOI } from '../data/communityData';
+import { ChiwanSportsPark } from './ChiwanSportsPark';
 
 interface ChiwanEnvironmentProps {
   isNight: boolean;
@@ -22,26 +23,48 @@ interface ChiwanEnvironmentProps {
   facilities: FacilityPOI[];
 }
 
+/**
+ * Post-demolition topography of Chiwan Mountain after excavating the northern thin rock spur (赤湾薄片山拆除):
+ * - Across x = [-90..+500], the mountain toe is recessed northward to z ≈ -174m to accommodate
+ *   the 20,000㎡ Chiwan Sports Park, Acoustic-Shield High-Line Park, and Weiwu Rd rock gardens.
+ * - Above z < -174m, the slope rises in stepped ecological re-greening benches (B/C/D/E区格构梁与马道平台复绿)
+ *   up to the 218.3m Wen Tianxiang Summit Viewing Platform.
+ */
 function sampleMountainHeight(x: number, z: number): number {
-  const boundaryZ = -95 - 0.45 * x;
+  const naturalToeZ = -95 - 0.42 * x;
+  // Smooth excavation pocket across x in [-115..+515] where 薄片山 was demolished for the 20,000㎡ Sports Park
+  const inParkPocket =
+    x > -120 && x < 530
+      ? Math.sin((Math.min(1, Math.max(0, (x + 120) / 80)) * Math.PI) / 2) *
+        Math.sin((Math.min(1, Math.max(0, (530 - x) / 80)) * Math.PI) / 2)
+      : 0;
+  const excavatedToeZ = -174 - Math.max(0, x - 260) * 0.05;
+  const boundaryZ = naturalToeZ * (1 - inParkPocket) + Math.min(naturalToeZ, excavatedToeZ) * inParkPocket;
+
   const distNorth = boundaryZ - z;
   if (distNorth <= 0) return 0;
 
-  const ramp = Math.pow(Math.min(distNorth / 340, 1.35), 1.42) * 145;
+  const baseSlope = Math.pow(Math.min(distNorth / 310, 1.35), 1.28) * 148;
+  // Stepped ecological slope-stabilization benches (5~6 green retaining马道 terraces visible on Page 46!)
+  const benchStep = inParkPocket * Math.sin(distNorth * 0.14) * 2.4 * Math.min(1, distNorth / 45);
+
   const mainPeak =
-    68 * Math.exp(-((x + 45) * (x + 45)) / (2 * 220 * 220) - ((z + 360) * (z + 360)) / (2 * 165 * 165));
+    66 * Math.exp(-((x - 195) * (x - 195)) / (2 * 210 * 210) - ((z + 460) * (z + 460)) / (2 * 165 * 165));
+  const northCentralPeak =
+    58 * Math.exp(-((x + 35) * (x + 35)) / (2 * 210 * 210) - ((z + 390) * (z + 390)) / (2 * 160 * 160));
   const westRidge =
-    54 * Math.exp(-((x + 290) * (x + 290)) / (2 * 185 * 185) - ((z + 230) * (z + 230)) / (2 * 155 * 155));
-  const eastShoulder =
-    42 * Math.exp(-((x - 240) * (x - 240)) / (2 * 195 * 195) - ((z + 390) * (z + 390)) / (2 * 150 * 150));
+    52 * Math.exp(-((x + 290) * (x + 290)) / (2 * 185 * 185) - ((z + 230) * (z + 230)) / (2 * 155 * 155));
 
   const detail =
-    Math.sin(x * 0.021 + z * 0.017) * 6.5 +
-    Math.cos(x * 0.043 - z * 0.031) * 3.8 +
-    Math.sin(x * 0.085 + z * 0.075) * 1.6;
+    Math.sin(x * 0.021 + z * 0.017) * 5.2 +
+    Math.cos(x * 0.043 - z * 0.031) * 3.1;
 
-  const fade = Math.min(1, distNorth / 28);
-  return Math.max(0, (ramp + mainPeak + westRidge + eastShoulder + detail * fade) * Math.min(1, distNorth / 18));
+  const fade = Math.min(1, distNorth / 24);
+  return Math.max(
+    0,
+    (baseSlope + benchStep + mainPeak + northCentralPeak + westRidge + detail * fade) *
+      Math.min(1, distNorth / 14)
+  );
 }
 
 export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
@@ -928,13 +951,17 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
             ))}
           </group>
         </group>
-
-        {/* North Depot Faceted White Geometric Skylight Canopy behind School (Image 03 & Image 06 top-left!) */}
-        <mesh position={[235, 5.5, -82]} rotation={[0, 0.14, 0]} castShadow receiveShadow>
-          <boxGeometry args={[145, 5.0, 32]} />
-          <meshPhysicalMaterial color={isNight ? '#4c5968' : '#e4ebf2'} roughness={0.28} metalness={0.25} />
-        </mesh>
       </group>
+
+      {/* ================= 北侧薄片山拆除后新建：20,000㎡ 赤湾运动公园 & 栖山海境山体公园 ================= */}
+      <ChiwanSportsPark
+        isNight={isNight}
+        isGoldenHour={isGoldenHour}
+        showLabels={showLabels}
+        selectedFacilityId={selectedFacilityId}
+        onSelectFacility={onSelectFacility}
+        sampleTerrainY={sampleMountainHeight}
+      />
 
       {/* East TOD Context: Sculptural White-Glass 文体中心 (Image 04 bottom-right!) + Windowed D / G / H Plots */}
       <group name="east-tod-plots">
@@ -1016,15 +1043,6 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
       {/* Floating Geographic Context Labels (Fixed crisp screen-space typography — never bloats on close-ups!) */}
       {showLabels && (
         <>
-          <Html position={[-20, 125, -280]} center zIndexRange={[8, 0]}>
-            <button
-              type="button"
-              className="scene-landmark-tag scene-landmark-mountain"
-              onClick={() => onSelectFacility('chiwan-mountain')}
-            >
-              赤湾山生态山体
-            </button>
-          </Html>
           <Html position={[-295, 84, 215]} center zIndexRange={[8, 0]}>
             <div className="scene-context-chip">左炮台山 & 山顶信号塔</div>
           </Html>
