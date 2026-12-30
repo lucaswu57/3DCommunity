@@ -3,19 +3,16 @@ import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 
 interface ArchVizEnvironmentMapProps {
-  isNight: boolean;
-  isGoldenHour: boolean;
+  phaseKey: number;
+  goldenFactor: number;
+  nightFactor: number;
   sunPos: [number, number, number];
 }
 
-/**
- * Generates an offline-proof, zero-CDN GPU HDR Environment Map using PMREMGenerator
- * so glass curtain walls, balcony balustrades, metallic canopies, courtyard pools,
- * and the Lingdingyang sea reflect realistic sky, sun, mountain, and night city light.
- */
 export const ArchVizEnvironmentMap: React.FC<ArchVizEnvironmentMapProps> = ({
-  isNight,
-  isGoldenHour,
+  phaseKey,
+  goldenFactor,
+  nightFactor,
   sunPos,
 }) => {
   const { gl, scene } = useThree();
@@ -26,24 +23,26 @@ export const ArchVizEnvironmentMap: React.FC<ArchVizEnvironmentMapProps> = ({
 
     const envScene = new THREE.Scene();
 
-    // Sky dome gradient shell
     const skyGeo = new THREE.SphereGeometry(80, 32, 24);
     const pos = skyGeo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
-    const zenith = new THREE.Color(
-      isNight ? '#061326' : isGoldenHour ? '#3a628f' : '#4a88c7'
-    );
-    const horizon = new THREE.Color(
-      isNight ? '#162c4a' : isGoldenHour ? '#f0a66e' : '#d8ebfa'
-    );
-    const ground = new THREE.Color(
-      isNight ? '#10151c' : isGoldenHour ? '#4a4338' : '#4d6149'
-    );
+    const zenith = new THREE.Color('#4a88c7')
+      .lerp(new THREE.Color('#3a5482'), goldenFactor)
+      .lerp(new THREE.Color('#061326'), nightFactor);
+
+    const horizon = new THREE.Color('#d8ebfa')
+      .lerp(new THREE.Color('#f09562'), goldenFactor)
+      .lerp(new THREE.Color('#162c4a'), nightFactor);
+
+    const ground = new THREE.Color('#4d6149')
+      .lerp(new THREE.Color('#4a3d36'), goldenFactor)
+      .lerp(new THREE.Color('#10151c'), nightFactor);
+
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
-      const ny = pos.getY(i) / 80; // -1 .. +1
+      const ny = pos.getY(i) / 80;
       if (ny >= 0) {
         tmp.copy(horizon).lerp(zenith, Math.pow(ny, 0.65));
       } else {
@@ -60,28 +59,26 @@ export const ArchVizEnvironmentMap: React.FC<ArchVizEnvironmentMapProps> = ({
     });
     envScene.add(new THREE.Mesh(skyGeo, skyMat));
 
-    // Bright specular Sun / Moon disc for crisp Fresnel glints on glass & water
     const sunDir = new THREE.Vector3(...sunPos).normalize().multiplyScalar(65);
-    const sunGeo = new THREE.SphereGeometry(isNight ? 3.5 : 5.5, 16, 16);
-    const sunMat = new THREE.MeshBasicMaterial({
-      color: isNight
-        ? new THREE.Color('#bfd8ff').multiplyScalar(1.8)
-        : isGoldenHour
-        ? new THREE.Color('#ffbe78').multiplyScalar(5.0)
-        : new THREE.Color('#fff9ed').multiplyScalar(4.5),
-    });
+    const moonDir = new THREE.Vector3(-35, 52, -40);
+    const sunGeo = new THREE.SphereGeometry(THREE.MathUtils.lerp(5.5, 3.5, nightFactor), 16, 16);
+    const sunColor = new THREE.Color('#fff9ed')
+      .lerp(new THREE.Color('#ffb266'), goldenFactor)
+      .lerp(new THREE.Color('#bfd8ff'), nightFactor)
+      .multiplyScalar(THREE.MathUtils.lerp(4.5, 1.8, nightFactor));
+
+    const sunMat = new THREE.MeshBasicMaterial({ color: sunColor });
     const sunMesh = new THREE.Mesh(sunGeo, sunMat);
-    sunMesh.position.copy(isNight ? new THREE.Vector3(-35, 52, -40) : sunDir);
+    sunMesh.position.copy(sunDir.lerp(moonDir, nightFactor));
     envScene.add(sunMesh);
 
-    // Warm architectural horizon bounce panels at night so glass reflects warm golden ambient
-    if (isNight) {
+    if (nightFactor > 0.25) {
       for (let i = 0; i < 6; i++) {
         const ang = (i / 6) * Math.PI * 2;
         const panel = new THREE.Mesh(
           new THREE.BoxGeometry(10, 18, 1),
           new THREE.MeshBasicMaterial({
-            color: new THREE.Color('#ffba63').multiplyScalar(1.35),
+            color: new THREE.Color('#ffba63').multiplyScalar(1.35 * nightFactor),
           })
         );
         panel.position.set(Math.cos(ang) * 48, 4, Math.sin(ang) * 48);
@@ -103,7 +100,7 @@ export const ArchVizEnvironmentMap: React.FC<ArchVizEnvironmentMapProps> = ({
       sunMat.dispose();
       pmrem.dispose();
     };
-  }, [gl, scene, isNight, isGoldenHour, sunPos[0], sunPos[1], sunPos[2]]);
+  }, [gl, scene, phaseKey]);
 
   return null;
 };

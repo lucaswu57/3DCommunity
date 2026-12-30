@@ -802,7 +802,7 @@ export function getYucaiRedBrickGridTexture(): THREE.CanvasTexture {
  */
 export function getYucaiGateSignTexture(): THREE.CanvasTexture {
   if (cachedYucaiGateSignTex) return cachedYucaiGateSignTex;
-  const W = 512;
+  const W = 640;
   const H = 192;
   const c = document.createElement('canvas');
   c.width = W;
@@ -818,27 +818,29 @@ export function getYucaiGateSignTexture(): THREE.CanvasTexture {
 
   // Silver-grey aluminum portal frame along lower half (Photo 12!)
   ctx.fillStyle = '#9aa3ad';
-  ctx.fillRect(92, 108, 360, 84);
+  ctx.fillRect(96, 108, 456, 84);
   ctx.fillStyle = '#182028';
-  ctx.fillRect(118, 128, 310, 64);
+  ctx.fillRect(126, 126, 396, 66);
 
   // Stylized white Yucai wave-book emblem on left
   ctx.strokeStyle = '#f5f7fa';
   ctx.lineWidth = 5;
-  ctx.strokeRect(58, 32, 48, 46);
+  ctx.strokeRect(76, 32, 48, 46);
   ctx.beginPath();
-  ctx.moveTo(64, 48);
-  ctx.quadraticCurveTo(82, 38, 100, 48);
-  ctx.moveTo(64, 60);
-  ctx.quadraticCurveTo(82, 50, 100, 60);
+  ctx.moveTo(82, 48);
+  ctx.quadraticCurveTo(100, 38, 118, 48);
+  ctx.moveTo(82, 60);
+  ctx.quadraticCurveTo(100, 50, 118, 60);
   ctx.stroke();
 
-  // White relief signage text
+  // Explicitly reset textAlign='left' so all 6 characters of "育才求真学校" render 100% centered with wide margins!
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#f7f9fc';
-  ctx.font = '600 17px "Microsoft YaHei", "Noto Sans SC", sans-serif';
-  ctx.fillText('深 圳 市 蛇 口 育 才 教 育 集 团', 124, 45);
-  ctx.font = 'bold 42px "Microsoft YaHei", "Noto Sans SC", sans-serif';
-  ctx.fillText('育才求真学校', 124, 92);
+  ctx.font = '600 18px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.fillText('深 圳 市 蛇 口 育 才 教 育 集 团', 144, 46);
+  ctx.font = 'bold 46px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+  ctx.fillText('育 才 求 真 学 校', 144, 93);
 
   cachedYucaiGateSignTex = new THREE.CanvasTexture(c);
   cachedYucaiGateSignTex.colorSpace = THREE.SRGBColorSpace;

@@ -2,64 +2,27 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Stars } from '@react-three/drei';
-import { ArchVizEnvironmentMap } from './ArchVizEnvironmentMap';
-import { ArchVizBloomComposer } from './ArchVizBloomComposer';
-import { SkySunAndClouds } from './SkySunAndClouds';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   COMMUNITY_FACILITIES,
   PODIUM_ELEVATION,
   TOWER_UNITS,
 } from '../data/communityData';
+import { ArchVizEnvironmentMap } from './ArchVizEnvironmentMap';
+import { ArchVizBloomComposer } from './ArchVizBloomComposer';
 import { ChiwanEnvironment } from './ChiwanEnvironment';
 import { PlotACommunity } from './PlotACommunity';
 import { UnitSelection } from './ResidentialTower';
+import { SkySunAndClouds } from './SkySunAndClouds';
+import {
+  computeShenzhenSun,
+  sampleChiwanMountainHeight,
+  SeasonKey,
+  SolarInfo,
+} from './solarAndTerrain';
 
-export type SeasonKey = 'winter' | 'equinox' | 'summer';
-
-export interface SolarInfo {
-  sunPos: [number, number, number];
-  altitudeDeg: number;
-  azimuthDeg: number;
-  isNight: boolean;
-  isGoldenHour: boolean;
-}
-
-export function computeShenzhenSun(hour: number, season: SeasonKey): SolarInfo {
-  const lat = (22.47 * Math.PI) / 180;
-  const declDeg = season === 'winter' ? -23.44 : season === 'summer' ? 23.44 : 0;
-  const decl = (declDeg * Math.PI) / 180;
-  const hAngle = ((hour - 12.25) * 15 * Math.PI) / 180;
-
-  const sinAlt =
-    Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(hAngle);
-  const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt)));
-  const altDeg = (alt * 180) / Math.PI;
-
-  const y = -Math.sin(hAngle) * Math.cos(decl);
-  const x =
-    Math.sin(decl) * Math.cos(lat) - Math.cos(decl) * Math.sin(lat) * Math.cos(hAngle);
-  let az = Math.atan2(y, x);
-  if (az < 0) az += Math.PI * 2;
-  const azDeg = (az * 180) / Math.PI;
-
-  const dist = 480;
-  const clampedAlt = Math.max(0.06, alt);
-  const sx = dist * Math.cos(clampedAlt) * Math.sin(az);
-  const sy = dist * Math.sin(clampedAlt);
-  const sz = -dist * Math.cos(clampedAlt) * Math.cos(az);
-
-  const isNight = altDeg <= 1.5;
-  const isGoldenHour = !isNight && altDeg < 18;
-
-  return {
-    sunPos: [sx, sy, sz],
-    altitudeDeg: Math.round(altDeg * 10) / 10,
-    azimuthDeg: Math.round(azDeg),
-    isNight,
-    isGoldenHour,
-  };
-}
+export { computeShenzhenSun };
+export type { SeasonKey, SolarInfo };
 
 interface CameraRigProps {
   cameraGoal: { position: [number, number, number]; target: [number, number, number]; key: number };
@@ -120,6 +83,14 @@ const CameraRig: React.FC<CameraRigProps> = ({ cameraGoal, balconyMode, unitSele
         animating.current = false;
       }
     }
+
+    // Real-time Terrain Collision Guard: prevent camera from EVER clipping inside Chiwan Mountain!
+    const terrainY = sampleChiwanMountainHeight(camera.position.x, camera.position.z);
+    const minSafeY = Math.max(2.5, terrainY + 5.5);
+    if (camera.position.y < minSafeY) {
+      camera.position.y = minSafeY;
+      controlsRef.current.update();
+    }
   });
 
   return (
@@ -130,7 +101,7 @@ const CameraRig: React.FC<CameraRigProps> = ({ cameraGoal, balconyMode, unitSele
       dampingFactor={0.07}
       minDistance={balconyMode ? 2 : 16}
       maxDistance={balconyMode ? 220 : 680}
-      maxPolarAngle={balconyMode ? Math.PI * 0.62 : Math.PI * 0.49}
+      maxPolarAngle={balconyMode ? Math.PI * 0.62 : Math.PI * 0.488}
       onStart={() => {
         animating.current = false;
       }}
@@ -167,8 +138,91 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
 }) => {
   const solar = useMemo(() => computeShenzhenSun(solarHour, season), [solarHour, season]);
 
-  const bgHex = solar.isNight ? '#061428' : solar.isGoldenHour ? '#cf6348' : '#7ab4e6';
-  const fogHex = solar.isNight ? '#0b1b33' : solar.isGoldenHour ? '#d97a62' : '#bddaf2';
+  // Continuous color & intensity interpolation across Daylight -> Sunset -> Twilight Afterglow -> Night!
+  const lighting = useMemo(() => {
+    const gf = solar.goldenFactor;
+    const nf = solar.nightFactor;
+
+    const bgHex =
+      '#' +
+      new THREE.Color('#7ab4e6')
+        .lerp(new THREE.Color('#cf6348'), gf)
+        .lerp(new THREE.Color('#061428'), nf)
+        .getHexString();
+
+    const fogHex =
+      '#' +
+      new THREE.Color('#bddaf2')
+        .lerp(new THREE.Color('#d97a62'), gf)
+        .lerp(new THREE.Color('#0b1b33'), nf)
+        .getHexString();
+
+    const hemiSky =
+      '#' +
+      new THREE.Color('#e8f3ff')
+        .lerp(new THREE.Color('#ffc491'), gf)
+        .lerp(new THREE.Color('#2c5085'), nf)
+        .getHexString();
+
+    const hemiGround =
+      '#' +
+      new THREE.Color('#5e6e58')
+        .lerp(new THREE.Color('#4d3e38'), gf)
+        .lerp(new THREE.Color('#131b26'), nf)
+        .getHexString();
+
+    const hemiIntensity = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(0.78, 0.68, gf),
+      0.52,
+      nf
+    );
+
+    const dirColor =
+      '#' +
+      new THREE.Color('#fff8ed')
+        .lerp(new THREE.Color('#ff9d52'), gf)
+        .lerp(new THREE.Color('#7ea9eb'), nf)
+        .getHexString();
+
+    const dirIntensity = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(2.55, 1.95, gf),
+      0.42,
+      nf
+    );
+
+    const dirPos: [number, number, number] = [
+      THREE.MathUtils.lerp(solar.sunPos[0], -160, nf),
+      THREE.MathUtils.lerp(Math.max(18, solar.sunPos[1]), 240, nf),
+      THREE.MathUtils.lerp(solar.sunPos[2], 180, nf),
+    ];
+
+    const fillColor =
+      '#' +
+      new THREE.Color('#bfd9f2')
+        .lerp(new THREE.Color('#d68b7c'), gf)
+        .lerp(new THREE.Color('#3d639c'), nf)
+        .getHexString();
+
+    const fillIntensity = THREE.MathUtils.lerp(0.35, 0.16, nf);
+    const exposure = THREE.MathUtils.lerp(THREE.MathUtils.lerp(1.0, 1.04, gf), 1.14, nf);
+
+    return {
+      bgHex,
+      fogHex,
+      hemiSky,
+      hemiGround,
+      hemiIntensity,
+      dirColor,
+      dirIntensity,
+      dirPos,
+      fillColor,
+      fillIntensity,
+      exposure,
+    };
+  }, [solar]);
+
+  // Bucketed quantized step for expensive PMREM cubemap regeneration so dragging slider stays 60fps smooth!
+  const envPhaseKey = Math.round(solar.goldenFactor * 5) * 10 + Math.round(solar.nightFactor * 5);
 
   return (
     <Canvas
@@ -179,31 +233,33 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         antialias: true,
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: solar.isNight ? 1.15 : solar.isGoldenHour ? 1.04 : 1.0,
+        toneMappingExposure: lighting.exposure,
       }}
     >
-      <color attach="background" args={[bgHex]} />
-      <fog attach="fog" args={[fogHex, 920, 2650]} />
+      <color attach="background" args={[lighting.bgHex]} />
+      <fog attach="fog" args={[lighting.fogHex, 920, 2650]} />
 
-      {/* Offline GPU HDR Environment Cubemap for PBR Glass, Metal & Water Reflections */}
       <ArchVizEnvironmentMap
-        isNight={solar.isNight}
-        isGoldenHour={solar.isGoldenHour}
+        phaseKey={envPhaseKey}
+        goldenFactor={solar.goldenFactor}
+        nightFactor={solar.nightFactor}
         sunPos={solar.sunPos}
       />
 
-      {solar.isNight && (
+      {solar.nightFactor > 0.12 && (
         <>
           <Stars radius={900} depth={160} count={1600} factor={3.2} saturation={0.18} fade />
-          {/* Glowing Moon in the Cobalt Night Sky */}
           <mesh position={[-190, 290, -340]}>
             <sphereGeometry args={[10.5, 24, 24]} />
-            <meshBasicMaterial color={new THREE.Color('#fff6e0').multiplyScalar(2.2)} />
+            <meshBasicMaterial
+              color={new THREE.Color('#fff6e0').multiplyScalar(1.2 + solar.nightFactor)}
+              transparent
+              opacity={solar.nightFactor}
+            />
           </mesh>
         </>
       )}
 
-      {/* Full-Sky Volumetric Cumulus / Fiery Sunset ("火烧云") Dome, 360° Blurred Distant Horizon & 3D Sun Disc */}
       <SkySunAndClouds
         solar={solar}
         solarHour={solarHour}
@@ -211,19 +267,14 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         showLabels={showLabels && !balconyMode}
       />
 
-      {/* Multi-Source ArchViz Lighting: Hemisphere + 4096px Sun Shadow Light + Soft Bounce Fill */}
       <hemisphereLight
-        args={[
-          solar.isNight ? '#2c5085' : solar.isGoldenHour ? '#ffd5a8' : '#e8f3ff',
-          solar.isNight ? '#131b26' : '#5e6e58',
-          solar.isNight ? 0.55 : solar.isGoldenHour ? 0.68 : 0.78,
-        ]}
+        args={[lighting.hemiSky, lighting.hemiGround, lighting.hemiIntensity]}
       />
 
       <directionalLight
-        position={solar.isNight ? [-160, 240, 180] : solar.sunPos}
-        intensity={solar.isNight ? 0.42 : solar.isGoldenHour ? 2.05 : 2.55}
-        color={solar.isNight ? '#7ea9eb' : solar.isGoldenHour ? '#ffb570' : '#fff8ed'}
+        position={lighting.dirPos}
+        intensity={lighting.dirIntensity}
+        color={lighting.dirColor}
         castShadow
         shadow-mapSize-width={4096}
         shadow-mapSize-height={4096}
@@ -237,17 +288,28 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         shadow-normalBias={0.05}
       />
 
-      {/* Subtle Counter-Sun Sky Fill Light to reveal 3D balcony & slab depth on shaded facades */}
       <directionalLight
         position={[-solar.sunPos[0] * 0.5, 140, -solar.sunPos[2] * 0.5]}
-        intensity={solar.isNight ? 0.16 : 0.35}
-        color={solar.isNight ? '#3d639c' : '#bfd9f2'}
+        intensity={lighting.fillIntensity}
+        color={lighting.fillColor}
       />
 
-      {solar.isNight && (
+      {solar.lampFactor > 0.02 && (
         <>
-          <pointLight position={[0, 18, 12]} intensity={24} distance={185} decay={1.4} color="#ffba63" />
-          <pointLight position={[24, 11, 102]} intensity={18} distance={95} decay={1.5} color="#ffc470" />
+          <pointLight
+            position={[0, 18, 12]}
+            intensity={24 * solar.lampFactor}
+            distance={185}
+            decay={1.4}
+            color="#ffba63"
+          />
+          <pointLight
+            position={[24, 11, 102]}
+            intensity={18 * solar.lampFactor}
+            distance={95}
+            decay={1.5}
+            color="#ffc470"
+          />
         </>
       )}
 
@@ -255,6 +317,9 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         sunPos={solar.sunPos}
         isNight={solar.isNight}
         isGoldenHour={solar.isGoldenHour}
+        goldenFactor={solar.goldenFactor}
+        nightFactor={solar.nightFactor}
+        lampFactor={solar.lampFactor}
         showLabels={showLabels && !balconyMode}
         selectedFacilityId={selectedFacilityId}
         onSelectFacility={onSelectFacility}
@@ -263,6 +328,8 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
 
       <PlotACommunity
         isNight={solar.isNight}
+        nightFactor={solar.nightFactor}
+        lampFactor={solar.lampFactor}
         showLabels={showLabels && !balconyMode}
         showPilotisTags={showPilotisTags && !balconyMode}
         showColorMap={showColorMap}
@@ -278,10 +345,9 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         unitSelection={unitSelection}
       />
 
-      {/* Cinematic ArchViz Post-Processing: MSAA + Unreal HDR Bloom */}
       <ArchVizBloomComposer
-        isNight={solar.isNight}
-        isGoldenHour={solar.isGoldenHour}
+        goldenFactor={solar.goldenFactor}
+        nightFactor={solar.nightFactor}
       />
     </Canvas>
   );

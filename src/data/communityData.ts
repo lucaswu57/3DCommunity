@@ -874,8 +874,8 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
     name: '蛇口育才教育集团 · 育才求真学校',
     category: 'education',
     categoryLabel: '75班公办九年一贯制（2026.9已开学）',
-    position: [288, 12, 22],
-    cameraOffset: [358, 38, 112],
+    position: [306, 10, 32],
+    cameraOffset: [366, 32, 104],
     summary:
       '深铁交付规模最大的 TOD 轨道配建学校（占地约 3.5 万㎡，总建面约 9.2 万㎡，规划 75 个教学班，已于 2026 年 9 月正式开学）：学校红砖正大门位于校园东侧归航路（正对深铁熙府 D 地块商品房），采用红砖白框方格立面、纯白百叶空中连廊与连续屋顶花园。',
     metrics: [
@@ -894,18 +894,18 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
     name: '深圳地铁 12 号线 · 左炮台东站（A/B/C三出口）',
     category: 'tod',
     categoryLabel: '地铁12号线起点枢纽',
-    position: [255, 3.0, 112],
-    cameraOffset: [248, 46, 196],
+    position: [295, 3.0, 92],
+    cameraOffset: [288, 46, 178],
     summary:
-      '中国大陆最南端地铁站——12 号线“左炮台东站”（WGS84: 22.4725°N, 113.8925°E），沿赤湾路/文忠路北侧共设 A、B、C 三个出入口（无 D 出口），串联深铁熙府 A 地块、育才求真学校与 D 地块约 3,400㎡ 下沉商业广场。',
+      '中国大陆最南端地铁站——12 号线“左炮台东站”（WGS84: 22.4725°N, 113.8925°E），共设 A、B、C 三个出入口（无 D 出口），串联深铁熙府 A 地块、育才求真学校东正门与 D 地块约 3,400㎡ 下沉商业广场。',
     metrics: [
       { label: 'A 出口（西段）', value: '距熙府A地块最近（步行约百米）' },
-      { label: 'B / C 出口', value: 'B口邻育才求真学校 · C口配无障碍直梯' },
-      { label: '换乘通达', value: '1站太子湾，速达蛇口邮轮母港/前海/科技园' },
+      { label: 'B 出口（归航路西）', value: '育才求真学校东正门南侧路西' },
+      { label: 'C 出口（归航路东）', value: '配无障碍直梯 · 邻D地块商业广场' },
     ],
     details: [
       'A 出口位于赤湾路北侧西段，紧邻深铁熙府 A 地块东南侧（幼儿园与南主入口提升大堂旁），是业主日常通勤首选口。',
-      'B 出口位于文忠路中段（归航路交叉口西侧、育才求真学校南广场前）；C 出口位于归航路交叉口东侧下沉 TOD 商业广场旁，配备无障碍垂直电梯与扶梯。',
+      'B 出口位于育才求真学校东正门正南方、紧贴归航路西侧人行道；C 出口位于归航路东侧下沉 TOD 商业广场旁，配备无障碍垂直电梯与扶梯。',
     ],
   },
   {
@@ -978,8 +978,8 @@ export const CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 'yucai-school',
     label: '育才求真学校',
-    position: [358, 38, 112],
-    target: [288, 12, 22],
+    position: [366, 32, 104],
+    target: [306, 10, 32],
   },
   {
     id: 'sunset-harbor',

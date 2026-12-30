@@ -18,6 +18,8 @@ export interface UnitSelection {
 interface ResidentialTowerProps {
   tower: TowerUnitSpec;
   isNight: boolean;
+  nightFactor: number;
+  lampFactor: number;
   showLabels: boolean;
   showPilotisTags: boolean;
   showColorMap: boolean;
@@ -83,6 +85,8 @@ function getRoundedWingCorniceGeo(): THREE.ExtrudeGeometry {
 export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
   tower,
   isNight,
+  nightFactor,
+  lampFactor,
   showLabels,
   showPilotisTags,
   showColorMap,
@@ -244,6 +248,24 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
     document.body.style.cursor = 'auto';
   };
 
+  const hasLamp = lampFactor > 0.01;
+  // Smooth continuous stone & glass shading tint so zero abrupt dark pop occurs at sunset!
+  const stoneColor = useMemo(
+    () => '#' + new THREE.Color('#dfd5c6').lerp(new THREE.Color('#52483e'), nightFactor).getHexString(),
+    [nightFactor]
+  );
+  const slabColor = useMemo(
+    () => '#' + new THREE.Color('#ded4c6').lerp(new THREE.Color('#4c453d'), nightFactor).getHexString(),
+    [nightFactor]
+  );
+  const corniceColor = useMemo(
+    () => '#' + new THREE.Color('#9c8b7a').lerp(new THREE.Color('#5c5044'), nightFactor).getHexString(),
+    [nightFactor]
+  );
+  const crownGlassColor = useMemo(
+    () => '#' + new THREE.Color('#5c87ab').lerp(new THREE.Color('#243a4f'), nightFactor).getHexString(),
+    [nightFactor]
+  );
   const isTowerSelected = selection?.unitId === tower.id;
   const isPilotisFocused = showPilotisTags;
   const activeHighlight = isTowerSelected
@@ -290,20 +312,20 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
       >
         <mesh position={[0, 0.16, 0]} receiveShadow>
           <boxGeometry args={[32.6, 0.32, 27.6]} />
-          <meshStandardMaterial color={isNight ? '#34302a' : '#d2c9ba'} roughness={0.5} />
+          <meshStandardMaterial color={stoneColor} roughness={0.5} />
         </mesh>
         <mesh position={[0, 0.34, 0]} receiveShadow>
           <boxGeometry args={[30.8, 0.1, 25.8]} />
-          <meshStandardMaterial color={isNight ? '#443d34' : '#e4dcd0'} roughness={0.4} />
+          <meshStandardMaterial color={stoneColor} roughness={0.4} />
         </mesh>
 
         {/* Central Elevator & Stairwell Core Lobby */}
         <mesh position={[0, tower.pilotisHeight / 2, -0.4]} castShadow receiveShadow>
           <boxGeometry args={[8.8, tower.pilotisHeight - 0.15, 7.6]} />
           <meshStandardMaterial
-            color={isNight ? '#594b3a' : '#dfd5c6'}
-            emissive={isNight ? '#ffba5c' : '#ffe3b3'}
-            emissiveIntensity={isNight ? 0.32 : 0.06}
+            color={stoneColor}
+            emissive="#ffba5c"
+            emissiveIntensity={0.06 + 0.28 * lampFactor}
             roughness={0.38}
           />
         </mesh>
@@ -321,7 +343,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
               <meshStandardMaterial
                 color="#fff3db"
                 emissive="#ffca78"
-                emissiveIntensity={isNight ? 1.9 : 0.5}
+                emissiveIntensity={0.45 + 1.45 * lampFactor}
               />
             </mesh>
 
@@ -421,7 +443,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
         ].map(([px, pz], idx) => (
           <mesh key={idx} position={[px, tower.pilotisHeight / 2, pz]} castShadow receiveShadow>
             <cylinderGeometry args={[0.82, 0.84, tower.pilotisHeight, 16]} />
-            <meshStandardMaterial color={isNight ? '#4a453e' : '#e2dacd'} roughness={0.44} metalness={0.08} />
+            <meshStandardMaterial color={stoneColor} roughness={0.44} metalness={0.08} />
           </mesh>
         ))}
 
@@ -439,15 +461,15 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           {[-3.4, 3.4].map((lx, li) => (
             <mesh key={li} position={[lx, (tower.pilotisHeight - 0.5) / 2, 1.2]} castShadow>
               <cylinderGeometry args={[0.72, 0.72, tower.pilotisHeight - 0.5, 16]} />
-              <meshStandardMaterial color={isNight ? '#4d473f' : '#e4ddd0'} roughness={0.42} />
+              <meshStandardMaterial color={stoneColor} roughness={0.42} />
             </mesh>
           ))}
           <mesh position={[0, (tower.pilotisHeight - 0.7) / 2 + 0.3, 0.8]} castShadow>
             <boxGeometry args={[6.2, tower.pilotisHeight - 0.9, 2.8]} />
             <meshPhysicalMaterial
-              color={isNight ? '#ffd99e' : '#9ab6cc'}
+              color="#a8c0d4"
               emissive="#ffc266"
-              emissiveIntensity={isNight ? 1.3 : 0.18}
+              emissiveIntensity={0.16 + 1.15 * lampFactor}
               roughness={0.08}
               metalness={0.18}
               transparent
@@ -488,7 +510,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
         {/* Central Elevator & Stairwell Core Spine */}
         <mesh position={[0, bodyCenterY + 1.6, -0.4]} castShadow receiveShadow>
           <boxGeometry args={[9.2, bodyHeight + 3.2, 7.6]} />
-          <meshStandardMaterial color={isNight ? '#443f39' : '#d5c7b6'} roughness={0.62} />
+          <meshStandardMaterial color={stoneColor} roughness={0.62} />
         </mesh>
 
         {Array.from({ length: Math.floor(residentialFloors / 2) }).map((_, bi) => (
@@ -514,16 +536,16 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                   roughnessMap={roughnessMap}
                   bumpMap={bumpMap}
                   bumpScale={0.09}
-                  emissiveMap={isNight ? emissiveMap : null}
-                  emissive={isNight ? new THREE.Color('#ffffff') : new THREE.Color('#000000')}
-                  emissiveIntensity={isNight ? 0.82 : 0}
+                  emissiveMap={hasLamp ? emissiveMap : null}
+                  emissive={hasLamp ? new THREE.Color('#ffffff') : new THREE.Color('#000000')}
+                  emissiveIntensity={0.84 * lampFactor}
                   color={showColorMap ? aptSpec.colorTag : '#f5efe8'}
                   metalness={0.2}
-                  envMapIntensity={isNight ? 0.72 : 1.25}
+                  envMapIntensity={THREE.MathUtils.lerp(1.25, 0.72, nightFactor)}
                 />
               </mesh>
 
-              {/* Rounded Champagne-Taupe Corner Pilasters & Vertical Bronze S-Step Trim (Photos 04, 14, 15!) */}
+              {/* Rounded Champagne-Taupe Corner Pilasters & Vertical Bronze S-Step Trim */}
               <mesh
                 position={[
                   blk.pos[0] < 0 ? -blk.size[0] / 2 - 0.14 : blk.size[0] / 2 + 0.14,
@@ -533,7 +555,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                 castShadow
               >
                 <boxGeometry args={[0.38, bodyHeight, 2.2]} />
-                <meshStandardMaterial color={isNight ? '#52493f' : '#d5c7b5'} roughness={0.52} />
+                <meshStandardMaterial color={stoneColor} roughness={0.52} />
               </mesh>
               <mesh
                 position={[
@@ -549,7 +571,6 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           );
         })}
 
-        {/* Instanced Intermediate Floor Slab Bands */}
         <instancedMesh
           ref={slabInstRef}
           args={[undefined, undefined, slabMatrices.length]}
@@ -557,20 +578,18 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           receiveShadow
         >
           <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color={isNight ? '#4c453d' : '#ded4c6'} roughness={0.54} />
+          <meshStandardMaterial color={slabColor} roughness={0.54} />
         </instancedMesh>
 
-        {/* Instanced Every-3-Floor Rounded-Corner Champagne-Bronze Stepped Cornices (Photos 04, 14, 15!) */}
         <instancedMesh
           ref={steppedCorniceInstRef}
           args={[roundedCorniceGeo, undefined, steppedCorniceMatrices.length]}
           castShadow
           receiveShadow
         >
-          <meshStandardMaterial color={isNight ? '#5c5044' : '#9c8b7a'} metalness={0.46} roughness={0.36} />
+          <meshStandardMaterial color={corniceColor} metalness={0.46} roughness={0.36} />
         </instancedMesh>
 
-        {/* Instanced Cantilevered Balcony Decks */}
         <instancedMesh
           ref={balconyDeckInstRef}
           args={[undefined, undefined, deckMatrices.length]}
@@ -578,7 +597,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           receiveShadow
         >
           <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color={isNight ? '#3d3832' : '#d8cec0'} roughness={0.58} />
+          <meshStandardMaterial color={slabColor} roughness={0.58} />
         </instancedMesh>
 
         {/* Instanced Reflective Low-E Laminated Glass Balcony Balustrades */}
@@ -601,58 +620,57 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
 
       {/* ================= 实拍同款双翼对称天空蓝玻璃塔冠 + 中央透空连梁 + 高区发光「熙府」点阵标识 (Photos 01, 05, 09, 13!) ================= */}
       <group position={[0, roofBaseY, 0]}>
-        {/* Split West & East Roof Parapets (leaving central H-canyon sky-slot open as in Photo 01 & Photo 05!) */}
         {[-10.2, 10.2].map((wx, wi) => (
           <mesh key={`parapet-${wi}`} position={[wx, 0.55, 0.3]} castShadow>
             <boxGeometry args={[11.2, 1.1, 24.6]} />
-            <meshStandardMaterial color={isNight ? '#3a3631' : '#cfc2b0'} roughness={0.55} />
+            <meshStandardMaterial color={stoneColor} roughness={0.55} />
           </mesh>
         ))}
 
-        {/* Twin Symmetrical Sky-Blue Glass Wing Crowns (Left & Right Wings) */}
+        {/* Twin Symmetrical Sky-Blue Glass Wing Crowns */}
         {[-10.2, 10.2].map((wx, wi) => (
           <group key={wi} position={[wx, 2.95, 0.8]}>
             <mesh castShadow>
               <boxGeometry args={[10.4, 3.8, 17.6]} />
               <meshPhysicalMaterial
-                color={isNight ? '#243a4f' : '#5c87ab'}
+                color={crownGlassColor}
                 roughness={0.07}
                 metalness={0.36}
                 envMapIntensity={1.65}
                 clearcoat={1}
               />
             </mesh>
-            {/* 4-Edge Hollow Perimeter Champagne-Gold Glowing Top Crown Frame (never a solid yellow slab!) */}
+            {/* 4-Edge Hollow Perimeter Champagne-Gold Glowing Top Crown Frame */}
             <mesh position={[0, 2.02, 8.85]}>
               <boxGeometry args={[10.7, 0.3, 0.32]} />
               <meshStandardMaterial
                 color="#ffe4bd"
-                emissive={isNight ? '#ffb142' : '#000000'}
-                emissiveIntensity={isNight ? 2.2 : 0}
+                emissive="#ffb142"
+                emissiveIntensity={2.2 * lampFactor}
               />
             </mesh>
             <mesh position={[0, 2.02, -8.85]}>
               <boxGeometry args={[10.7, 0.3, 0.32]} />
               <meshStandardMaterial
                 color="#ffe4bd"
-                emissive={isNight ? '#ffb142' : '#000000'}
-                emissiveIntensity={isNight ? 2.2 : 0}
+                emissive="#ffb142"
+                emissiveIntensity={2.2 * lampFactor}
               />
             </mesh>
             <mesh position={[-5.25, 2.02, 0]}>
               <boxGeometry args={[0.32, 0.3, 17.9]} />
               <meshStandardMaterial
                 color="#ffe4bd"
-                emissive={isNight ? '#ffb142' : '#000000'}
-                emissiveIntensity={isNight ? 2.2 : 0}
+                emissive="#ffb142"
+                emissiveIntensity={2.2 * lampFactor}
               />
             </mesh>
             <mesh position={[5.25, 2.02, 0]}>
               <boxGeometry args={[0.32, 0.3, 17.9]} />
               <meshStandardMaterial
                 color="#ffe4bd"
-                emissive={isNight ? '#ffb142' : '#000000'}
-                emissiveIntensity={isNight ? 2.2 : 0}
+                emissive="#ffb142"
+                emissiveIntensity={2.2 * lampFactor}
               />
             </mesh>
             {/* Vertical Fin Mullions across Glass Crown */}
@@ -662,16 +680,16 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                   <boxGeometry args={[0.18, 3.8, 0.18]} />
                   <meshStandardMaterial
                     color="#c7b8a3"
-                    emissive={isNight ? '#ffba4d' : '#000000'}
-                    emissiveIntensity={isNight ? 1.8 : 0}
+                    emissive="#ffba4d"
+                    emissiveIntensity={1.8 * lampFactor}
                   />
                 </mesh>
                 <mesh position={[lx, 0, -8.86]}>
                   <boxGeometry args={[0.18, 3.8, 0.18]} />
                   <meshStandardMaterial
                     color="#c7b8a3"
-                    emissive={isNight ? '#ffba4d' : '#000000'}
-                    emissiveIntensity={isNight ? 1.8 : 0}
+                    emissive="#ffba4d"
+                    emissiveIntensity={1.8 * lampFactor}
                   />
                 </mesh>
               </React.Fragment>
@@ -679,14 +697,14 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           </group>
         ))}
 
-        {/* Open-Sky Central Louvered Tie-Beam Spanning Between the Twin Glass Crowns (exact match to Photo 01!) */}
+        {/* Open-Sky Central Louvered Tie-Beam */}
         <group position={[0, 4.35, 6.2]}>
           <mesh castShadow>
             <boxGeometry args={[10.2, 0.85, 1.2]} />
             <meshStandardMaterial
-              color={isNight ? '#594f43' : '#c9bca9'}
-              emissive={isNight ? '#ffb142' : '#000000'}
-              emissiveIntensity={isNight ? 0.65 : 0}
+              color={stoneColor}
+              emissive="#ffb142"
+              emissiveIntensity={0.65 * lampFactor}
               roughness={0.48}
             />
           </mesh>
@@ -695,14 +713,14 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
               <boxGeometry args={[0.16, 1.1, 0.3]} />
               <meshStandardMaterial
                 color="#b8aa96"
-                emissive={isNight ? '#ffba4d' : '#000000'}
-                emissiveIntensity={isNight ? 1.6 : 0}
+                emissive="#ffba4d"
+                emissiveIntensity={1.6 * lampFactor}
               />
             </mesh>
           ))}
         </group>
 
-        {/* Signature Illuminated High-Zone LED Dot-Matrix "熙府" Skyline Emblem on Harbor/Street-Facing Towers (Photo 09!) */}
+        {/* Illuminated High-Zone LED Dot-Matrix "熙府" Skyline Emblem */}
         {(tower.unitNumber === 1 || tower.unitNumber === 8 || tower.unitNumber === 4) && (
           <>
             <mesh position={[12.8, -4.8, 12.16]}>
@@ -711,7 +729,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                 map={xifuLedTex}
                 emissiveMap={xifuLedTex}
                 emissive={new THREE.Color('#fff2d1')}
-                emissiveIntensity={isNight ? 2.5 : 0.45}
+                emissiveIntensity={0.35 + 2.15 * lampFactor}
                 transparent
               />
             </mesh>
@@ -721,14 +739,14 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                 map={xifuLedTex}
                 emissiveMap={xifuLedTex}
                 emissive={new THREE.Color('#fff2d1')}
-                emissiveIntensity={isNight ? 2.5 : 0.45}
+                emissiveIntensity={0.35 + 2.15 * lampFactor}
                 transparent
               />
             </mesh>
           </>
         )}
 
-        {isNight && tower.totalFloors >= 35 && (
+        {lampFactor > 0.4 && tower.totalFloors >= 35 && (
           <mesh position={[-10.2, 5.4, 0.8]}>
             <sphereGeometry args={[0.22, 10, 10]} />
             <meshBasicMaterial color="#ff4238" />
@@ -736,14 +754,14 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
         )}
       </group>
 
-      {/* Full-Height Warm-Gold Vertical LED Architectural Strips (Photos 05, 06, 07!) */}
+      {/* Full-Height Warm-Gold Vertical LED Architectural Strips (smooth ramp via lampFactor!) */}
       {ledStripCorners.map(([lx, lz], idx) => (
         <mesh key={idx} position={[lx, bodyCenterY + 2.1, lz]}>
           <boxGeometry args={[0.22, bodyHeight + 4.4, 0.22]} />
           <meshStandardMaterial
-            color={isNight ? '#ffe3b3' : '#c9baa6'}
-            emissive={isNight ? '#ffab38' : '#000000'}
-            emissiveIntensity={isNight ? 2.25 : 0}
+            color="#d8cab8"
+            emissive="#ffab38"
+            emissiveIntensity={2.25 * lampFactor}
             roughness={0.3}
           />
         </mesh>

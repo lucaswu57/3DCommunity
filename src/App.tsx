@@ -759,7 +759,7 @@ export const App: React.FC = () => {
                     setBalconyMode(false);
                     setActivePresetId('');
                     setCameraGoal((prev) => ({
-                      position: [216, 212, -434],
+                      position: [216, 118, -434],
                       target: [148, 16, 125],
                       key: prev.key + 1,
                     }));
@@ -813,8 +813,12 @@ export const App: React.FC = () => {
             className="hud-range"
           />
           <span className="solar-telemetry mono-num">
-            {solar.isNight
-              ? 'HDR 夜景亮化开启（竖向暖金灯带）'
+            {solar.nightFactor >= 0.92
+              ? '深蓝夜景亮化（竖向暖金灯带 100%）'
+              : solar.nightFactor > 0.08
+              ? `暮色渐暗过渡中（天光余晖 · 灯光 ${Math.round(solar.lampFactor * 100)}%）`
+              : solar.goldenFactor > 0.45
+              ? `夕阳火烧云 · 高度角 ${solar.altitudeDeg}° / 方位 ${solar.azimuthDeg}°`
               : `太阳高度角 ${solar.altitudeDeg}° · 方位 ${solar.azimuthDeg}°`}
           </span>
         </div>

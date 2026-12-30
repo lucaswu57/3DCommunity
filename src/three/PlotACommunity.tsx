@@ -19,6 +19,8 @@ import { ResidentialTower, UnitSelection } from './ResidentialTower';
 
 interface PlotACommunityProps {
   isNight: boolean;
+  nightFactor: number;
+  lampFactor: number;
   showLabels: boolean;
   showPilotisTags: boolean;
   showColorMap: boolean;
@@ -30,6 +32,8 @@ interface PlotACommunityProps {
 
 export const PlotACommunity: React.FC<PlotACommunityProps> = ({
   isNight,
+  nightFactor,
+  lampFactor,
   showLabels,
   showPilotisTags,
   showColorMap,
@@ -38,8 +42,20 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
   onSelectUnit,
   onSelectFacility,
 }) => {
-  const waterMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
+  const podiumTint = useMemo(
+    () => '#' + new THREE.Color('#e6eaee').lerp(new THREE.Color('#5c6673'), nightFactor).getHexString(),
+    [nightFactor]
+  );
+  const lawnTint = useMemo(
+    () => '#' + new THREE.Color('#539c46').lerp(new THREE.Color('#214a30'), nightFactor).getHexString(),
+    [nightFactor]
+  );
+  const kdgTint = useMemo(
+    () => '#' + new THREE.Color('#efe3be').lerp(new THREE.Color('#665e4b'), nightFactor).getHexString(),
+    [nightFactor]
+  );
 
+  const waterMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
   const podiumStoneTex = useMemo(() => getPodiumLandscapeTexture(), []);
   const podiumRoughTex = useMemo(() => getPodiumRoughnessTexture(), []);
   const cyanTrackTex = useMemo(() => getCyanTrackTexture(), []);
@@ -311,10 +327,10 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
         <meshStandardMaterial
           map={podiumStoneTex}
           roughnessMap={podiumRoughTex}
-          color={isNight ? '#58626e' : '#e6eaee'}
-          roughness={isNight ? 0.36 : 0.54}
+          color={podiumTint}
+          roughness={THREE.MathUtils.lerp(0.54, 0.36, nightFactor)}
           metalness={0.08}
-          envMapIntensity={isNight ? 1.15 : 0.85}
+          envMapIntensity={THREE.MathUtils.lerp(0.85, 1.15, nightFactor)}
         />
       </mesh>
 
@@ -344,10 +360,10 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           onSelectFacility('central-garden');
         }}
       >
-        {/* Central Contoured Sunshine Lawn (Photo 06!) */}
+        {/* Central Contoured Sunshine Lawn */}
         <mesh geometry={centralLawnGeo} position={[-6, PODIUM_ELEVATION + 0.1, 4]} receiveShadow>
           <meshStandardMaterial
-            color={isNight ? '#1f4a2e' : '#539c46'}
+            color={lawnTint}
             roughness={0.84}
             emissive={selectedFacilityId === 'central-garden' ? '#1f4f32' : '#000000'}
           />
@@ -749,15 +765,13 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
             <boxGeometry args={[32, 35, 20]} />
             <meshStandardMaterial
               map={officeTex.map}
-              emissiveMap={isNight ? officeTex.emissiveMap : null}
+              emissiveMap={lampFactor > 0.01 ? officeTex.emissiveMap : null}
               emissive={
                 selectedFacilityId === 'metro-complex'
                   ? new THREE.Color('#4d6b8a')
-                  : isNight
-                  ? new THREE.Color('#ffffff')
-                  : new THREE.Color('#000000')
+                  : new THREE.Color('#ffffff')
               }
-              emissiveIntensity={isNight ? 0.88 : 0.3}
+              emissiveIntensity={selectedFacilityId === 'metro-complex' ? 0.45 : 0.9 * lampFactor}
               roughness={0.12}
               metalness={0.65}
               envMapIntensity={1.5}
@@ -831,20 +845,20 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           { y: 9.0, h: 3.4, w: 44, d: 12.0 },
         ].map((tier, ti) => (
           <group key={ti} position={[0, tier.y, -10]}>
-            {/* Creamy-Butter Facade Body */}
             <mesh castShadow receiveShadow>
               <boxGeometry args={[tier.w, tier.h, tier.d]} />
               <meshStandardMaterial
-                color={isNight ? '#635c49' : '#efe3be'}
+                color={kdgTint}
                 roughness={0.5}
-                emissive={selectedFacilityId === 'kindergarten' ? '#4d3a1f' : isNight ? '#2e2618' : '#000000'}
+                emissive={selectedFacilityId === 'kindergarten' ? '#4d3a1f' : '#2e2618'}
+                emissiveIntensity={selectedFacilityId === 'kindergarten' ? 0.6 : 0.3 * lampFactor}
               />
             </mesh>
             {/* Rounded-Corner Cylindrical End-Fillets */}
             {[-tier.w / 2, tier.w / 2].map((cx, ci) => (
               <mesh key={ci} position={[cx, 0, tier.d / 2 - 1.2]} castShadow>
                 <cylinderGeometry args={[1.3, 1.3, tier.h, 16]} />
-                <meshStandardMaterial color={isNight ? '#635c49' : '#efe3be'} roughness={0.5} />
+                <meshStandardMaterial color={kdgTint} roughness={0.5} />
               </mesh>
             ))}
             {/* Cantilevered Cream Slab Overhang + White Diamond-Mesh Terrace Guardrail (Photo 01!) */}
@@ -1026,6 +1040,8 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
           key={tower.id}
           tower={tower}
           isNight={isNight}
+          nightFactor={nightFactor}
+          lampFactor={lampFactor}
           showLabels={showLabels}
           showPilotisTags={showPilotisTags}
           showColorMap={showColorMap}

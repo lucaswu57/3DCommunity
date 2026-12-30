@@ -7,18 +7,13 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 interface ArchVizBloomComposerProps {
-  isNight: boolean;
-  isGoldenHour: boolean;
+  goldenFactor: number;
+  nightFactor: number;
 }
 
-/**
- * Rock-solid Three.js EffectComposer + UnrealBloomPass + OutputPass.
- * Initializes cleanly after WebGL canvas dimensions are non-zero so frame 1
- * always renders immediately without black-frame race conditions.
- */
 export const ArchVizBloomComposer: React.FC<ArchVizBloomComposerProps> = ({
-  isNight,
-  isGoldenHour,
+  goldenFactor,
+  nightFactor,
 }) => {
   const { gl, scene, camera, size } = useThree();
   const composerRef = useRef<EffectComposer | null>(null);
@@ -39,7 +34,7 @@ export const ArchVizBloomComposer: React.FC<ArchVizBloomComposerProps> = ({
     comp.setSize(w, h);
 
     const renderPass = new RenderPass(scene, camera);
-    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.28, 0.38, 0.94);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.14, 0.3, 1.1);
     const outputPass = new OutputPass();
 
     comp.addPass(renderPass);
@@ -68,24 +63,19 @@ export const ArchVizBloomComposer: React.FC<ArchVizBloomComposerProps> = ({
     bloom.resolution.set(w, h);
   }, [size.width, size.height]);
 
+  // Smoothly interpolate bloom parameters across day -> golden sunset -> night!
   useEffect(() => {
     const bloom = bloomRef.current;
     if (!bloom) return;
-    if (isNight) {
-      // Crisp, tight architectural LED glow matching night photo 03 without over-washing facades
-      bloom.threshold = 0.92;
-      bloom.strength = 0.32;
-      bloom.radius = 0.38;
-    } else if (isGoldenHour) {
-      bloom.threshold = 1.08;
-      bloom.strength = 0.16;
-      bloom.radius = 0.32;
-    } else {
-      bloom.threshold = 1.18;
-      bloom.strength = 0.1;
-      bloom.radius = 0.28;
-    }
-  }, [isNight, isGoldenHour, size.width]);
+    const threshDay = THREE.MathUtils.lerp(1.18, 1.06, goldenFactor);
+    bloom.threshold = THREE.MathUtils.lerp(threshDay, 0.92, nightFactor);
+
+    const strDay = THREE.MathUtils.lerp(0.1, 0.17, goldenFactor);
+    bloom.strength = THREE.MathUtils.lerp(strDay, 0.32, nightFactor);
+
+    const radDay = THREE.MathUtils.lerp(0.28, 0.33, goldenFactor);
+    bloom.radius = THREE.MathUtils.lerp(radDay, 0.38, nightFactor);
+  }, [goldenFactor, nightFactor, size.width]);
 
   useFrame(() => {
     if (composerRef.current && size.width > 0 && size.height > 0) {
