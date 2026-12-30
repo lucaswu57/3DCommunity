@@ -172,7 +172,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
       zPos.setY(i, Math.max(0, h - 1.5));
       if (h > 8 && rnd() < 0.48) {
         const sc = 0.7 + rnd() * 0.55;
-        dummy.position.set(-295 + lx, h + 1.1, 215 + lz);
+        dummy.position.set(-685 + lx, h + 1.1, 315 + lz);
         dummy.rotation.set(0, rnd() * Math.PI * 2, 0);
         dummy.scale.set(sc * 1.2, sc * 0.85, sc * 1.2);
         dummy.updateMatrix();
@@ -218,7 +218,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
   const roadTexMain = useMemo(() => {
     const t = getAsphaltRoadTexture().clone();
     t.needsUpdate = true;
-    t.repeat.set(38, 1);
+    t.repeat.set(66, 1);
     return t;
   }, []);
 
@@ -245,14 +245,12 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
     }
   });
 
-  const westUrbanBlocks = useMemo(
+  // Far Northwest urban context ONLY beyond x < -660m (leaving the entire west parcel beside Plot A completely open vacant land as on real map!)
+  const farNorthwestBlocks = useMemo(
     () => [
-      { pos: [-235, 24, 30] as [number, number, number], size: [34, 48, 26] as [number, number, number] },
-      { pos: [-285, 32, 65] as [number, number, number], size: [32, 64, 28] as [number, number, number] },
-      { pos: [-248, 20, 102] as [number, number, number], size: [42, 40, 24] as [number, number, number] },
-      { pos: [-330, 42, 18] as [number, number, number], size: [30, 84, 30] as [number, number, number] },
-      { pos: [-345, 38, -32] as [number, number, number], size: [28, 76, 28] as [number, number, number] },
-      { pos: [-218, 15, -36] as [number, number, number], size: [36, 30, 22] as [number, number, number] },
+      { pos: [-740, 22, -160] as [number, number, number], size: [42, 44, 28] as [number, number, number] },
+      { pos: [-820, 28, -95] as [number, number, number], size: [38, 56, 30] as [number, number, number] },
+      { pos: [-710, 16, -245] as [number, number, number], size: [46, 32, 26] as [number, number, number] },
     ],
     []
   );
@@ -323,12 +321,12 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         />
       </mesh>
 
-      {/* ================= 西南侧左炮台山岬角 + 山顶信号铁塔 + 白色储罐/锥顶筒仓群 (Photos 01, 02, 09!) ================= */}
-      <group position={[-295, 0, 215]}>
+      {/* ================= 西南远端左炮台山（赤湾左炮台 & 林则徐铜像, 真实地图距离 x=-685, z=+315，位于西延赤湾路南侧！） ================= */}
+      <group position={[-685, 0, 315]}>
         <mesh geometry={zuopaotaiGeo} receiveShadow castShadow>
           <meshStandardMaterial map={mountainDetailTex} color={isNight ? '#172e20' : '#2d5c34'} roughness={0.88} />
         </mesh>
-        {/* Hilltop Steel Lattice Communications / Radar Tower (Photo 09 center!) */}
+        {/* Hilltop Signal Tower & Heritage Fort Platform */}
         <group position={[0, 53, 0]}>
           <mesh position={[0, 11, 0]}>
             <cylinderGeometry args={[0.45, 2.2, 22, 4, 4, true]} />
@@ -346,14 +344,14 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           )}
         </group>
 
-        {/* White Cylindrical Port Oil/Grain Storage Tanks & Conical-Roof Silos (Photos 01, 02, 09!) */}
+        {/* White Cylindrical Port Storage Tanks at Western Harbor Foot */}
         {[
-          [-68, 22],
-          [-48, 26],
-          [-28, 32],
-          [78, 56],
-          [98, 58],
-          [118, 60],
+          [-95, 36],
+          [-72, 42],
+          [-48, 48],
+          [88, 66],
+          [110, 68],
+          [132, 70],
         ].map(([sx, sz], si) => (
           <group key={si} position={[sx, 0, sz]}>
             <mesh position={[0, 6.5, 0]} castShadow>
@@ -381,7 +379,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
 
       {/* ================= 东北/北向远景天际线：330m 扭转玻璃幕墙「世茂前海中心」+ 赤湾学校红砖「里仁楼」(Photo 08!) ================= */}
       <group name="qianhai-skyline">
-        {/* Iconic 330m Helical Twisted Tapered Skyscraper — 世茂前海中心 (Photo 08 center!) */}
+        {/* Iconic 330m Helical Twisted Tapered Skyscraper — 世茂前海中心 */}
         <group position={[118, 0, -690]}>
           {Array.from({ length: 14 }).map((_, seg) => {
             const t = seg / 14;
@@ -408,24 +406,39 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
             );
           })}
         </group>
-
-        {/* Neighboring Academic Campus Building on Shaodi Rd West Sector (`南山二外赤湾学校`, relocated out of Sports Park!) */}
-        <group position={[-235, 0, -86]} rotation={[0, 0.32, 0]}>
-          <mesh position={[0, 12, 0]} castShadow receiveShadow>
-            <boxGeometry args={[46, 24, 18]} />
-            <meshStandardMaterial color={isNight ? '#4f2c26' : '#b35c4d'} roughness={0.68} />
-          </mesh>
-          {[-14, -5, 4, 13].map((bx, bi) => (
-            <mesh key={bi} position={[bx, 12, 9.15]}>
-              <boxGeometry args={[5.4, 19, 0.3]} />
-              <meshStandardMaterial color={isNight ? '#6e7680' : '#e6e9ed'} roughness={0.55} />
-            </mesh>
-          ))}
-        </group>
       </group>
 
-      {/* ================= 南向与西向赤湾集装箱码头 (SCT岸桥群 + 多色集装箱堆场 + 妈湾三烟囱 + 海上蚝排 + 对岸香港青山山脉!) ================= */}
-      <group name="chiwan-port-and-bay">
+      {/* ================= 小区西侧真实开阔空地 (营盘路以西无高层建筑，按真实地图留白开阔平地!) & 赤湾路南侧低密营地/马术场 ================= */}
+      <group name="west-open-land-and-south-camps">
+        {/* Open Flat Vacant Parcel immediately West of Yingpan Rd (x = -165..-560, z = -45..+145) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-355, 0.04, 52]} receiveShadow>
+          <planeGeometry args={[380, 175]} />
+          <meshStandardMaterial color={isNight ? '#1b2421' : '#b7c2b0'} roughness={0.92} />
+        </mesh>
+
+        {/* South across Chiwan Rd: Low-Density ZOZOTOP 价值营地 Lawn & 威灵国际马术中心 Arena (from Real Map Screenshot!) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-80, 0.12, 235]} receiveShadow>
+          <planeGeometry args={[520, 150]} />
+          <meshStandardMaterial color={isNight ? '#1c2824' : '#aebbb0'} roughness={0.88} />
+        </mesh>
+        {/* ZOZOTOP 价值营地 Open Green Camp Lawn */}
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-135, 0.18, 238]} receiveShadow>
+          <planeGeometry args={[125, 76]} />
+          <meshStandardMaterial color={isNight ? '#1d3d29' : '#659e5b'} roughness={0.86} />
+        </mesh>
+        {/* 威灵国际马术中心 Equestrian Sand Arena & Low White Canopy */}
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[88, 0.18, 215]} receiveShadow>
+          <planeGeometry args={[86, 54]} />
+          <meshStandardMaterial color={isNight ? '#423c32' : '#d6c8ad'} roughness={0.84} />
+        </mesh>
+        <mesh position={[118, 3.2, 208]} rotation={[0, 0.11, 0]} castShadow>
+          <boxGeometry args={[28, 6.2, 18]} />
+          <meshStandardMaterial color={isNight ? '#454e59' : '#ebeff5'} roughness={0.5} />
+        </mesh>
+      </group>
+
+      {/* ================= 南向与西南远端赤湾/蛇口港集装箱码头 (推至真实地图海岸距离 z=+390..+540!) ================= */}
+      <group name="chiwan-port-and-bay" position={[0, 0, 135]}>
         {/* Port Terminal Apron & Western Container Pier */}
         <mesh position={[20, 0.7, 235]} receiveShadow>
           <boxGeometry args={[1950, 1.8, 106]} />
@@ -585,14 +598,8 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           </mesh>
         </group>
 
-        {/* ================= 对岸香港屯门青山 (Castle Peak 583m 自然连续山脊轮廓, Photos 01, 02, 12, 13!) ================= */}
-        <group position={[-220, 0, 1320]}>
-          {isGoldenHour && (
-            <mesh position={[-135, 136, 90]}>
-              <sphereGeometry args={[26, 24, 24]} />
-              <meshBasicMaterial color={new THREE.Color('#ffae42').multiplyScalar(2.4)} fog={false} />
-            </mesh>
-          )}
+        {/* ================= 对岸香港屯门青山 (Castle Peak 583m 自然连续山脊轮廓) ================= */}
+        <group position={[-220, 0, 1455]}>
           <mesh geometry={hkRidgeGeo}>
             <meshStandardMaterial
               color={isNight ? '#0d1b2e' : isGoldenHour ? '#3b2c3c' : '#6386a1'}
@@ -603,11 +610,17 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         </group>
       </group>
 
-      {/* Arterial Road Network + Animated Vehicles & Warm Streetlamps */}
+      {/* Arterial Road Network: 赤湾路大幅向西延伸超2.1公里直达左炮台山北侧与深水码头! */}
       <group name="road-network">
-        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[35, 0.08, 128]} receiveShadow>
-          <planeGeometry args={[1180, 25]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-230, 0.08, 157]} receiveShadow>
+          <planeGeometry args={[2150, 25]} />
           <meshStandardMaterial map={roadTexMain} roughness={0.8} />
+        </mesh>
+
+        {/* 天祥路 (Tianxiang Rd — branching south around east foot of 左炮台山 to Port, Real Map!) */}
+        <mesh rotation={[-Math.PI / 2, 0, 1.32]} position={[-525, 0.09, 320]} receiveShadow>
+          <planeGeometry args={[290, 16]} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
         </mesh>
 
         <group position={[35, 0.65, 128]} rotation={[0, 0.11, 0]}>
@@ -660,44 +673,20 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
         </mesh>
 
-        {/* 归航路 (Guihang Road — connects flush into Sports Park Main Entrance Grand Staircase z=-92, Image 03!) */}
-        <mesh rotation={[-Math.PI / 2, 0, -1.46]} position={[329, 0.12, 4]} receiveShadow>
+        {/* 归航路 (Guihang Road — connects flush into Sports Park ⑤ Entrance Plaza z=-92, Plan C!) */}
+        <mesh rotation={[-Math.PI / 2, 0, -1.46]} position={[326, 0.12, 4]} receiveShadow>
           <planeGeometry args={[224, 16]} />
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
         </mesh>
 
-        {/* 南海大道 / 车辆段流线银白网格拱形隔声棚 (Scoped cleanly north of Yucai Qiuzhen School x=[132..306] so Guihang Rd opens directly to Moon Ring, Image 03!) */}
-        <group position={[218, 0.2, -88]} rotation={[0, 0.13, 0]}>
-          <mesh rotation={[0, 0, Math.PI / 2]} scale={[1, 1, 0.42]} castShadow receiveShadow>
-            <cylinderGeometry args={[14.5, 14.5, 176, 20, 1, false, 0, Math.PI]} />
-            <meshPhysicalMaterial
-              color={isNight ? '#58697d' : '#dfe7f0'}
-              roughness={0.26}
-              metalness={0.35}
-              clearcoat={0.7}
-            />
-          </mesh>
-          {Array.from({ length: 15 }).map((_, ri) => (
-            <mesh
-              key={ri}
-              position={[-84 + ri * 12, 0, 0]}
-              rotation={[0, 0, Math.PI / 2]}
-              scale={[1.02, 1, 0.43]}
-            >
-              <cylinderGeometry args={[14.6, 14.6, 0.65, 18, 1, false, 0, Math.PI]} />
-              <meshStandardMaterial color={isNight ? '#8293a6' : '#f5f8fc'} roughness={0.35} />
-            </mesh>
-          ))}
-        </group>
-
-        {/* 福佑路 (Fuyou Road — cleanly routed between D地块 x<=482 and H地块 x>=534, Image 03!) */}
-        <mesh rotation={[-Math.PI / 2, 0, -1.42]} position={[506, 0.12, 4]} receiveShadow>
-          <planeGeometry args={[260, 15]} />
+        {/* 福佑路 (Fuyou Road — terminates cleanly at Wenzhong Rd T-intersection) */}
+        <mesh rotation={[-Math.PI / 2, 0, -1.42]} position={[506, 0.11, -18]} receiveShadow>
+          <planeGeometry args={[196, 15]} />
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
         </mesh>
 
-        {Array.from({ length: 16 }).map((_, idx) => {
-          const lx = -220 + idx * 38;
+        {Array.from({ length: 28 }).map((_, idx) => {
+          const lx = -780 + idx * 46;
           const lz = 138 - (lx - 35) * 0.11;
           return (
             <group key={idx} position={[lx, 0, lz]}>
@@ -1115,16 +1104,16 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         ))}
       </group>
 
-      {/* West Existing Chiwan Urban Neighborhood */}
-      <group name="west-chiwan-blocks">
-        {westUrbanBlocks.map((b, idx) => (
+      {/* Far Northwest Urban Context (way back beyond x < -680m so west of Plot A stays completely open vacant land!) */}
+      <group name="far-nw-blocks">
+        {farNorthwestBlocks.map((b, idx) => (
           <mesh key={idx} position={b.pos} castShadow receiveShadow>
             <boxGeometry args={b.size} />
             <meshStandardMaterial
               map={contextBldgTex.map}
               emissiveMap={isNight ? contextBldgTex.emissiveMap : null}
               emissive={isNight ? new THREE.Color('#ffffff') : new THREE.Color('#000000')}
-              emissiveIntensity={isNight ? 0.55 : 0}
+              emissiveIntensity={isNight ? 0.5 : 0}
               color={isNight ? '#7a8694' : '#ded9d0'}
               roughness={0.62}
             />
@@ -1132,14 +1121,17 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         ))}
       </group>
 
-      {/* Floating Geographic Context Labels (Fixed crisp screen-space typography — never bloats on close-ups!) */}
+      {/* Floating Geographic Context Labels */}
       {showLabels && (
         <>
-          <Html position={[-295, 84, 215]} center zIndexRange={[8, 0]}>
-            <div className="scene-context-chip">赤湾左炮台遗址公园 & 山顶信号塔</div>
+          <Html position={[-685, 86, 315]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">赤湾左炮台 & 林则徐铜像</div>
           </Html>
-          <Html position={[-295, 58, 25]} center zIndexRange={[8, 0]}>
-            <div className="scene-context-chip">山语海苑 & 少帝路片区</div>
+          <Html position={[-135, 5, 238]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">ZOZOTOP 价值营地</div>
+          </Html>
+          <Html position={[95, 8, 215]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">威灵国际马术中心</div>
           </Html>
           <Html position={[118, 285, -690]} center zIndexRange={[8, 0]}>
             <div className="scene-context-chip">前海天际线 · 世茂前海中心</div>
@@ -1180,20 +1172,20 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               蛇口育才教育集团 · 育才求真学校
             </button>
           </Html>
-          <Html position={[-45, 22, 285]} center zIndexRange={[8, 0]}>
-            <div className="scene-context-chip">赤湾集装箱码头 (SCT) · 远眺香港青山</div>
+          <Html position={[-45, 22, 420]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">赤湾/蛇口港码头 · 远眺香港青山</div>
           </Html>
           <Html position={[-35, 3, 134]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">赤湾路</div>
           </Html>
+          <Html position={[-440, 3, 178]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">赤湾路 (西延段)</div>
+          </Html>
           <Html position={[215, 3, 116]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">文忠路</div>
           </Html>
-          <Html position={[338, 3, 32]} center zIndexRange={[8, 0]}>
+          <Html position={[330, 3, 32]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">归航路</div>
-          </Html>
-          <Html position={[275, 16, -88]} center zIndexRange={[8, 0]}>
-            <div className="scene-road-label">南海大道 (拱形隔声棚)</div>
           </Html>
           <Html position={[506, 4, 24]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">福佑路</div>

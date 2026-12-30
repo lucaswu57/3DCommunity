@@ -4,6 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Sky, Stars } from '@react-three/drei';
 import { ArchVizEnvironmentMap } from './ArchVizEnvironmentMap';
 import { ArchVizBloomComposer } from './ArchVizBloomComposer';
+import { SkySunAndClouds } from './SkySunAndClouds';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import {
   COMMUNITY_FACILITIES,
@@ -195,10 +196,10 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         <Sky
           distance={4500}
           sunPosition={solar.sunPos}
-          turbidity={solar.isGoldenHour ? 8.2 : 3.2}
-          rayleigh={solar.isGoldenHour ? 2.5 : 1.15}
-          mieCoefficient={0.0045}
-          mieDirectionalG={0.84}
+          turbidity={solar.isGoldenHour ? 7.6 : 2.1}
+          rayleigh={solar.isGoldenHour ? 2.5 : 1.55}
+          mieCoefficient={0.0038}
+          mieDirectionalG={0.85}
         />
       ) : (
         <>
@@ -210,6 +211,14 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
           </mesh>
         </>
       )}
+
+      {/* Visible 3D Sun Disc, Full-Day Solar Trajectory Arc & Soft Layered Drifting Sky Clouds */}
+      <SkySunAndClouds
+        solar={solar}
+        solarHour={solarHour}
+        season={season}
+        showLabels={showLabels && !balconyMode}
+      />
 
       {/* Multi-Source ArchViz Lighting: Hemisphere + 4096px Sun Shadow Light + Soft Bounce Fill */}
       <hemisphereLight

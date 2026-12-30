@@ -19,6 +19,9 @@ let cachedYucaiBrickGridTex: THREE.CanvasTexture | null = null;
 let cachedYucaiGateSignTex: THREE.CanvasTexture | null = null;
 let cachedXifuPortalSignTex: THREE.CanvasTexture | null = null;
 let cachedXifuLedSignTex: THREE.CanvasTexture | null = null;
+let cachedAcousticShedTex: THREE.CanvasTexture | null = null;
+let cachedSoftCloudTex: THREE.CanvasTexture | null = null;
+let cachedSunHaloTex: THREE.CanvasTexture | null = null;
 
 export function getTowerFacadeTextures() {
   if (cachedFacadeDay && cachedFacadeNightEmissive && cachedFacadeRoughness && cachedFacadeBump) {
@@ -918,4 +921,161 @@ export function getXifuLedSignTexture(): THREE.CanvasTexture {
   cachedXifuLedSignTex = new THREE.CanvasTexture(c);
   cachedXifuLedSignTex.colorSpace = THREE.SRGBColorSpace;
   return cachedXifuLedSignTex;
+}
+
+/**
+ * Organic Cellular / Leaf-Vein White Space-Frame + Silver-Grey Acoustic Louver & Skylight Texture
+ * matching ⑩ 隔音棚 (SOUNDPROOF SHED) in Plan C Master Plan (audit-annotations/01)!
+ */
+export function getAcousticShedCellularTexture(): THREE.CanvasTexture {
+  if (cachedAcousticShedTex) return cachedAcousticShedTex;
+  const W = 1024;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+
+  // Base silver-grey acoustic louver & photovoltaic glass slats
+  ctx.fillStyle = '#bcc6d0';
+  ctx.fillRect(0, 0, W, H);
+
+  // Fine transverse acoustic louver ribs across the cells (visible inside every cell on Plan C!)
+  for (let x = 0; x < W; x += 7) {
+    ctx.fillStyle = x % 14 === 0 ? '#9aa6b4' : '#d2dbe4';
+    ctx.fillRect(x, 12, 3.5, H - 24);
+  }
+
+  // Subtle glass skylight sheen gradient across width
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgba(72, 138, 168, 0.35)');
+  g.addColorStop(0.18, 'rgba(240, 246, 252, 0.18)');
+  g.addColorStop(0.5, 'rgba(160, 185, 205, 0.12)');
+  g.addColorStop(0.82, 'rgba(240, 246, 252, 0.18)');
+  g.addColorStop(1, 'rgba(72, 138, 168, 0.35)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+
+  // Organic Voronoi / Flowing Leaf-Cell White GRC Structural Web Ribs (exact match to Plan C red boxes!)
+  ctx.strokeStyle = '#f7f9fc';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Flowing longitudinal S-ribs
+  ctx.lineWidth = 11;
+  for (const baseY of [22, H - 22]) {
+    ctx.beginPath();
+    ctx.moveTo(0, baseY);
+    ctx.lineTo(W, baseY);
+    ctx.stroke();
+  }
+
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  for (let x = 0; x <= W; x += 16) {
+    const y = H * 0.5 + Math.sin((x / W) * Math.PI * 6) * 34;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Diagonal curved branching ribs forming organic leaf/petal cells
+  const cellNodes = 9;
+  const stepX = W / cellNodes;
+  ctx.lineWidth = 9.5;
+  for (let i = 0; i <= cellNodes; i++) {
+    const x0 = i * stepX;
+    const midY = H * 0.5 + Math.sin((x0 / W) * Math.PI * 6) * 34;
+    // Upper petal rib
+    ctx.beginPath();
+    ctx.moveTo(x0 - 22, 22);
+    ctx.quadraticCurveTo(x0 + 18, (22 + midY) * 0.5, x0 + 8, midY);
+    ctx.stroke();
+    // Lower petal rib
+    ctx.beginPath();
+    ctx.moveTo(x0 + 8, midY);
+    ctx.quadraticCurveTo(x0 - 16, (midY + H - 22) * 0.5, x0 + 24, H - 22);
+    ctx.stroke();
+  }
+
+  // Teal-blue outer edge trim bands (matching Plan C blue perimeter ribbon!)
+  ctx.fillStyle = '#4c94b8';
+  ctx.fillRect(0, 0, W, 13);
+  ctx.fillRect(0, H - 13, W, 13);
+
+  cachedAcousticShedTex = new THREE.CanvasTexture(c);
+  cachedAcousticShedTex.wrapS = THREE.RepeatWrapping;
+  cachedAcousticShedTex.wrapT = THREE.ClampToEdgeWrapping;
+  cachedAcousticShedTex.colorSpace = THREE.SRGBColorSpace;
+  cachedAcousticShedTex.anisotropy = 8;
+  return cachedAcousticShedTex;
+}
+
+/**
+ * Soft Multi-Puff Cumulus Cloud Sprite Texture (smooth radial alpha, zero boxy edges).
+ */
+export function getSoftCloudTexture(): THREE.CanvasTexture {
+  if (cachedSoftCloudTex) return cachedSoftCloudTex;
+  const W = 512;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+
+  ctx.clearRect(0, 0, W, H);
+
+  const puffs = [
+    { x: 256, y: 122, r: 96, a: 0.72 },
+    { x: 178, y: 134, r: 78, a: 0.62 },
+    { x: 336, y: 132, r: 82, a: 0.64 },
+    { x: 118, y: 152, r: 58, a: 0.45 },
+    { x: 396, y: 150, r: 60, a: 0.46 },
+    { x: 222, y: 98, r: 66, a: 0.58 },
+    { x: 298, y: 102, r: 64, a: 0.56 },
+  ];
+
+  puffs.forEach((p) => {
+    // Sunlit white cloud top + soft slate-blue shaded cloud base so cumulus clouds pop against blue sky!
+    const g = ctx.createRadialGradient(p.x, p.y - p.r * 0.24, p.r * 0.08, p.x, p.y + p.r * 0.08, p.r);
+    g.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, p.a * 1.22)})`);
+    g.addColorStop(0.42, `rgba(246, 250, 255, ${p.a * 0.85})`);
+    g.addColorStop(0.72, `rgba(192, 210, 230, ${p.a * 0.45})`);
+    g.addColorStop(1, 'rgba(180, 200, 224, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  cachedSoftCloudTex = new THREE.CanvasTexture(c);
+  cachedSoftCloudTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedSoftCloudTex;
+}
+
+/**
+ * Radiant Solar Corona Glow Sprite Texture for the 3D Sun Position Indicator.
+ */
+export function getSunHaloTexture(): THREE.CanvasTexture {
+  if (cachedSunHaloTex) return cachedSunHaloTex;
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+
+  const cx = S / 2;
+  const g = ctx.createRadialGradient(cx, cx, 6, cx, cx, cx);
+  g.addColorStop(0, 'rgba(255, 253, 240, 1.0)');
+  g.addColorStop(0.18, 'rgba(255, 232, 165, 0.88)');
+  g.addColorStop(0.42, 'rgba(255, 190, 92, 0.36)');
+  g.addColorStop(0.72, 'rgba(255, 155, 60, 0.1)');
+  g.addColorStop(1, 'rgba(255, 140, 40, 0)');
+
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+
+  cachedSunHaloTex = new THREE.CanvasTexture(c);
+  cachedSunHaloTex.colorSpace = THREE.SRGBColorSpace;
+  return cachedSunHaloTex;
 }

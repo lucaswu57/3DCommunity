@@ -985,6 +985,6 @@ export const CAMERA_PRESETS: CameraPreset[] = [
     id: 'sunset-harbor',
     label: '高区看海落日',
     position: [-124, 108, 72],
-    target: [-210, 42, 460],
+    target: [-395, 34, 420],
   },
 ];

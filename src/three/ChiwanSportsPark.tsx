@@ -1,7 +1,10 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
 import { Html } from '@react-three/drei';
-import { getWaterNormalTexture } from './proceduralTextures';
+import {
+  getAcousticShedCellularTexture,
+  getWaterNormalTexture,
+} from './proceduralTextures';
 
 interface ChiwanSportsParkProps {
   isNight: boolean;
@@ -13,15 +16,133 @@ interface ChiwanSportsParkProps {
 }
 
 /**
- * 20,000㎡ 赤湾运动公园 & 栖山海境山体公园 (built after demolishing the northern thin rock spur 赤湾薄片山):
- * - ⑩ 地铁车辆段隔声棚顶高线公园 (linking Plot A NE entrance, Plot C School, and Sports Park)
- * - ② 840m 纯白流线型双层空中慢跑连桥 (white aerodynamic GRC ribbon bridge with glass guardrails & LED cove)
- * - ⑧ 25m「海上升明月」发光圆环城市地标 + 镜面水景入口广场 (aligned with Guihang Rd mountain-sea corridor)
- * - ④ 综合运动区：2片标准硅PU篮球场 + 2片国际标准网球场 + ③ 混凝土碗池滑板极限运动场 + ⑤ 儿童自然探索区 + 雨水花园
- * - ⑥ 2片五人制绿茵足球场 (1,800㎡)
- * - ① 伴山草坪剧场 & 林下台阶剧场 (stepping into 文体中心)
- * - ⑪ 600m「栖山海境」之字形悬崖架空镀锌格栅登山栈道 + 3座压型钢锈板悬挑观海平台 + 218.3m 文天祥山顶观景平台
+ * Builds a curved, gently vaulted organic cellular-web Acoustic Shed Canopy mesh (`⑩ 隔音棚`)
+ * with explicit (u, v) UVs so the white leaf-rib space-frame & silver acoustic louver texture maps cleanly,
+ * plus perimeter steel colonnade skirt walls.
  */
+function buildCurvedAcousticShedGeo(
+  controlPts: [number, number, number][],
+  halfWidths: number[],
+  uRepeats: number
+): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(
+    controlPts.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    false,
+    'catmullrom',
+    0.45
+  );
+
+  const segU = 56;
+  const segV = 10; // Smooth shallow arch across width
+  const pts = curve.getSpacedPoints(segU);
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let iu = 0; iu <= segU; iu++) {
+    const t = iu / segU;
+    const p = pts[iu];
+    const prev = pts[Math.max(0, iu - 1)];
+    const next = pts[Math.min(segU, iu + 1)];
+    const tan = next.clone().sub(prev).normalize();
+    const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
+
+    // Interpolate half-width along spine
+    const wf = t * (halfWidths.length - 1);
+    const wi = Math.min(halfWidths.length - 2, Math.floor(wf));
+    const wt = wf - wi;
+    const hw = halfWidths[wi] * (1 - wt) + halfWidths[wi + 1] * wt;
+
+    for (let iv = 0; iv <= segV; iv++) {
+      const vt = iv / segV; // 0 .. 1 across width
+      const lat = (vt - 0.5) * 2 * hw;
+      // Gentle aerodynamic shallow arch (+2.3m crown in center, +0.2m at eaves)
+      const archY = Math.cos((vt - 0.5) * Math.PI) * 2.3;
+
+      const vx = p.x + side.x * lat;
+      const vy = p.y + archY;
+      const vz = p.z + side.z * lat;
+
+      positions.push(vx, vy, vz);
+      uvs.push(t * uRepeats, vt);
+    }
+  }
+
+  const stride = segV + 1;
+  for (let iu = 0; iu < segU; iu++) {
+    for (let iv = 0; iv < segV; iv++) {
+      const a = iu * stride + iv;
+      const b = (iu + 1) * stride + iv;
+      const c = (iu + 1) * stride + (iv + 1);
+      const d = iu * stride + (iv + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds an elevated curved pedestrian overpass bridge (`空中跨桥人行通道`) crossing OVER the Acoustic Sheds!
+ */
+function buildPedestrianOverpassGeo(
+  ptsList: [number, number, number][],
+  halfW: number,
+  yOffset: number,
+  thickness: number
+): THREE.BufferGeometry {
+  const curve = new THREE.CatmullRomCurve3(
+    ptsList.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    false,
+    'catmullrom',
+    0.45
+  );
+  const segs = 36;
+  const pts = curve.getSpacedPoints(segs);
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= segs; i++) {
+    const p = pts[i];
+    const prev = pts[Math.max(0, i - 1)];
+    const next = pts[Math.min(segs, i + 1)];
+    const tan = next.clone().sub(prev).normalize();
+    const side = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
+
+    const tl = p.clone().addScaledVector(side, -halfW);
+    tl.y += yOffset + thickness;
+    const tr = p.clone().addScaledVector(side, halfW);
+    tr.y += yOffset + thickness;
+    const br = p.clone().addScaledVector(side, halfW * 0.85);
+    br.y += yOffset;
+    const bl = p.clone().addScaledVector(side, -halfW * 0.85);
+    bl.y += yOffset;
+
+    positions.push(tl.x, tl.y, tl.z, tr.x, tr.y, tr.z, br.x, br.y, br.z, bl.x, bl.y, bl.z);
+  }
+
+  for (let i = 0; i < segs; i++) {
+    const a = i * 4;
+    const b = (i + 1) * 4;
+    indices.push(a + 0, b + 0, b + 1, a + 0, b + 1, a + 1);
+    indices.push(a + 1, b + 1, b + 2, a + 1, b + 2, a + 2);
+    indices.push(a + 2, b + 2, b + 3, a + 2, b + 3, a + 3);
+    indices.push(a + 3, b + 3, b + 0, a + 3, b + 0, a + 0);
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
 export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
   isNight,
   showLabels,
@@ -36,8 +157,17 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
     return t;
   }, []);
 
-  // 840m White Aerodynamic Elevated Running Skybridge Loop + Column Supports + Cliff Hiking Trail
+  const westShedTex = useMemo(() => {
+    const t = getAcousticShedCellularTexture().clone();
+    t.needsUpdate = true;
+    return t;
+  }, []);
+
   const {
+    westAcousticShedGeo,
+    eastAcousticShedGeo,
+    overpassDecks,
+    overpassWalkways,
     bridgeDeckGeo,
     bridgeRailGeo,
     bridgeColumns,
@@ -45,38 +175,105 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
     viewingDecks,
     peakPlatformPos,
   } = useMemo(() => {
-    // Closed 3D spline loop matching Page 7 & Page 16 Master Plan (x = +115..+472, z = -176..-106)
+    // 1) LEFT RED BOX — West Organic Cellular Acoustic Shed (`西段隔音棚 ⑩`, curving from Plot A NE corner to west edge of ⑤ Entrance Plaza!)
+    const westShedGeo = buildCurvedAcousticShedGeo(
+      [
+        [88, 6.4, -124],
+        [142, 6.4, -102],
+        [214, 6.4, -88],
+        [292, 6.4, -86],
+      ],
+      [11, 17, 19.5, 18.5],
+      2.4
+    );
+
+    // 2) RIGHT RED BOX — East Organic Cellular Acoustic Shed (`东段隔音棚 ⑩`, curving from east edge of ⑤ Entrance Plaza NE past Football/Amphitheater/Cultural Center!)
+    const eastShedGeo = buildCurvedAcousticShedGeo(
+      [
+        [346, 6.4, -88],
+        [402, 6.4, -98],
+        [462, 6.4, -118],
+        [524, 6.4, -148],
+      ],
+      [19.0, 19.5, 18.0, 15.0],
+      2.4
+    );
+
+    // 3) ELEVATED PEDESTRIAN OVERPASS BRIDGES (`上面有空中跨桥人行通道`) crossing right OVER both Acoustic Sheds!
+    const overpassPaths: [number, number, number][][] = [
+      // Bridge W1: Plot A NE Garden -> up & over West Acoustic Shed -> Sports Park West Loop
+      [
+        [104, 5.6, -98],
+        [116, 11.4, -110],
+        [132, 12.0, -124],
+        [146, 12.0, -138],
+      ],
+      // Bridge W2: School / Plot A East Promenade -> up & over middle of West Acoustic Shed -> Basketball/Tennis Courts
+      [
+        [204, 3.2, -62],
+        [206, 11.6, -86],
+        [208, 12.2, -108],
+        [210, 12.2, -122],
+      ],
+      // High-Line Skywalk Spine weaving over the crest of West Acoustic Shed into Entrance Plaza ⑤
+      [
+        [116, 11.4, -110],
+        [168, 11.5, -96],
+        [228, 11.6, -86],
+        [292, 11.8, -96],
+      ],
+      // Bridge E1: D-Plot West Residential Garden -> up & over East Acoustic Shed ⑩ -> 5-a-side Football Pitches
+      [
+        [386, 6.6, -64],
+        [385, 11.8, -92],
+        [382, 12.4, -116],
+      ],
+      // Bridge E2: D-Plot East / Cultural Center Plaza -> up & over East Acoustic Shed ⑩ -> Lawn Amphitheater & Upper Courts
+      [
+        [466, 6.6, -86],
+        [460, 12.2, -114],
+        [454, 13.0, -136],
+      ],
+      // High-Line Skywalk Spine weaving over East Acoustic Shed ⑩ from Entrance Plaza ⑤ NE to Cultural Center
+      [
+        [344, 12.0, -98],
+        [398, 11.8, -96],
+        [458, 12.2, -115],
+        [516, 12.4, -144],
+      ],
+    ];
+
+    const opDecks = overpassPaths.map((pts) => buildPedestrianOverpassGeo(pts, 2.1, 0, 0.46));
+    const opWalks = overpassPaths.map((pts) => buildPedestrianOverpassGeo(pts, 1.45, 0.47, 0.08));
+
+    // 4) Main 840m Sports Park Elevated Running Skybridge Loop ②
     const loopPts = [
-      new THREE.Vector3(115, 11.2, -126), // West High-Line link from Plot A (Units 4 & 5)
-      new THREE.Vector3(165, 11.8, -118), // Above Acoustic Shield & Skate Bowl
-      new THREE.Vector3(228, 12.2, -112), // South of Basketball & Tennis Courts
-      new THREE.Vector3(286, 12.6, -118), // West approach to Moon Ring
-      new THREE.Vector3(318, 13.0, -125), // Passing right through 25m "海上升明月" Ring!
-      new THREE.Vector3(356, 12.4, -116), // South of 5-a-side Football Pitches
-      new THREE.Vector3(418, 12.6, -112), // Approaching Cultural Center & Lawn Amphitheater
-      new THREE.Vector3(468, 13.4, -132), // East loop turnaround wrapping Lawn Amphitheater ①
-      new THREE.Vector3(435, 13.8, -162), // North mountain-edge arc behind Amphitheater
-      new THREE.Vector3(372, 13.2, -166), // Behind Football Pitches
-      new THREE.Vector3(316, 12.8, -152), // Behind Moon Ring & Rainwater Garden
-      new THREE.Vector3(252, 13.2, -168), // Passing ① Hiking Trail Entrance ("赤湾山径")
-      new THREE.Vector3(186, 12.8, -166), // North of Tennis/Basketball Courts
-      new THREE.Vector3(136, 12.0, -152), // West forest turnaround
+      new THREE.Vector3(122, 11.8, -136),
+      new THREE.Vector3(172, 12.0, -124),
+      new THREE.Vector3(228, 12.2, -120),
+      new THREE.Vector3(286, 12.6, -122),
+      new THREE.Vector3(318, 13.0, -126), // Passing right through 25m "海上升明月" Ring ⑧!
+      new THREE.Vector3(358, 12.5, -120),
+      new THREE.Vector3(418, 12.8, -122),
+      new THREE.Vector3(468, 13.4, -138),
+      new THREE.Vector3(436, 13.8, -166),
+      new THREE.Vector3(372, 13.2, -168),
+      new THREE.Vector3(316, 12.8, -154),
+      new THREE.Vector3(252, 13.2, -170),
+      new THREE.Vector3(186, 12.8, -168),
+      new THREE.Vector3(138, 12.2, -156),
     ];
 
     const curve = new THREE.CatmullRomCurve3(loopPts, true, 'catmullrom', 0.45);
-
-    // Flat aerodynamic bridge ribbon cross-section extruded along closed 3D curve
     const segs = 180;
     const frames = curve.computeFrenetFrames(segs, true);
     const pts = curve.getSpacedPoints(segs);
 
-    const buildRibbon = (halfW: number, yOffset: number, thickness: number) => {
+    const buildClosedRibbon = (halfW: number, yOffset: number, thickness: number) => {
       const positions: number[] = [];
       const indices: number[] = [];
-
       for (let i = 0; i <= segs; i++) {
         const p = pts[i % segs];
-        // Horizontal binormal in XZ plane so bridge deck never banks/tilts sideways
         const t = frames.tangents[i % segs];
         const side = new THREE.Vector3(-t.z, 0, t.x).normalize();
 
@@ -84,32 +281,21 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
         tl.y += yOffset + thickness;
         const tr = p.clone().addScaledVector(side, halfW);
         tr.y += yOffset + thickness;
-        const bl = p.clone().addScaledVector(side, -halfW * 0.86);
-        bl.y += yOffset;
         const br = p.clone().addScaledVector(side, halfW * 0.86);
         br.y += yOffset;
+        const bl = p.clone().addScaledVector(side, -halfW * 0.86);
+        bl.y += yOffset;
 
-        positions.push(
-          tl.x, tl.y, tl.z,
-          tr.x, tr.y, tr.z,
-          br.x, br.y, br.z,
-          bl.x, bl.y, bl.z
-        );
+        positions.push(tl.x, tl.y, tl.z, tr.x, tr.y, tr.z, br.x, br.y, br.z, bl.x, bl.y, bl.z);
       }
-
       for (let i = 0; i < segs; i++) {
         const a = i * 4;
         const b = (i + 1) * 4;
-        // Top deck
         indices.push(a + 0, b + 0, b + 1, a + 0, b + 1, a + 1);
-        // Right fascia
         indices.push(a + 1, b + 1, b + 2, a + 1, b + 2, a + 2);
-        // Bottom soffit
         indices.push(a + 2, b + 2, b + 3, a + 2, b + 3, a + 3);
-        // Left fascia
         indices.push(a + 3, b + 3, b + 0, a + 3, b + 0, a + 0);
       }
-
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       g.setIndex(indices);
@@ -117,8 +303,8 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       return g;
     };
 
-    const deckGeo = buildRibbon(2.4, 0, 0.58);
-    const railGeo = buildRibbon(2.2, 0.58, 0.35);
+    const deckGeo = buildClosedRibbon(2.4, 0, 0.56);
+    const railGeo = buildClosedRibbon(2.1, 0.56, 0.34);
 
     const cols: [number, number, number, number][] = [];
     for (let i = 0; i < segs; i += 8) {
@@ -127,21 +313,21 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       cols.push([p.x, (p.y + baseH) / 2, p.z, Math.max(1.5, p.y - baseH)]);
     }
 
-    // ⑪ 600m Mountain Cliff Switchback Plank Skywalk (subdivided every ~8m so it hugs convex ridges cleanly with ZERO terrain clipping!)
+    // ⑪ 600m Mountain Cliff Switchback Plank Skywalk (subdivided every ~8m)
     const trailWaypointsXZ: [number, number][] = [
-      [252, -172], // ① 登山径入口 ("赤湾山径")
-      [308, -188], // East cliff traverse 1 -> Viewing Deck 1
-      [262, -206], // Switchback 2
-      [322, -224], // Switchback 3 -> Viewing Deck 2 (Page 48 Corten balcony!)
-      [256, -242], // Switchback 4
-      [328, -262], // Switchback 5 -> Viewing Deck 3
-      [212, -276], // Mid-mountain traverse west
-      [152, -296], // West ecological grating switchback 1
-      [196, -318], // Switchback 2
-      [134, -346], // Switchback 3
-      [184, -372], // Switchback 4
-      [148, -408], // Upper ridge handmade trail ④
-      [216, -448], // ⑤ 文天祥山顶观景平台 (218.3m Summit Sea-Viewing Deck, Page 53!)
+      [252, -174],
+      [308, -190],
+      [262, -208],
+      [322, -226],
+      [256, -244],
+      [328, -264],
+      [212, -278],
+      [152, -298],
+      [196, -320],
+      [134, -348],
+      [184, -374],
+      [148, -410],
+      [216, -448],
     ];
 
     const segList: {
@@ -196,7 +382,6 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       }
     }
 
-    // 3 Cantilevered Corten-Steel ("仿集装箱压型钢锈板", Page 48 & 49!) Cliff Sea-Viewing Balconies
     const decks = [1, 3, 5].map((wpIdx) => {
       const p = cornerPts3D[wpIdx];
       return [p.x, p.y, p.z + 3.8] as [number, number, number];
@@ -205,6 +390,10 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
     const peak = cornerPts3D[cornerPts3D.length - 1];
 
     return {
+      westAcousticShedGeo: westShedGeo,
+      eastAcousticShedGeo: eastShedGeo,
+      overpassDecks: opDecks,
+      overpassWalkways: opWalks,
       bridgeDeckGeo: deckGeo,
       bridgeRailGeo: railGeo,
       bridgeColumns: cols,
@@ -219,16 +408,15 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
 
   return (
     <group name="chiwan-sports-and-mountain-park">
-      {/* ================= 运动公园基底绿地 & 地铁车辆段隔声棚上盖覆土台地 (+5.6m Base Deck) ================= */}
       <group
         onClick={(e) => {
           e.stopPropagation();
           onSelectFacility('chiwan-sports-park');
         }}
       >
-        {/* Main 20,000㎡ Sports Park Landscaped Valley Platform (extended north into foothill so zero grey seam appears!) */}
-        <mesh position={[285, 2.8, -152]} receiveShadow castShadow>
-          <boxGeometry args={[445, 5.6, 122]} />
+        {/* Main 20,000㎡ Sports Park Landscaped Valley Platform */}
+        <mesh position={[292, 2.8, -156]} receiveShadow castShadow>
+          <boxGeometry args={[460, 5.6, 128]} />
           <meshStandardMaterial
             color={isNight ? '#1b3b28' : '#4a8c44'}
             roughness={0.85}
@@ -236,78 +424,153 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           />
         </mesh>
 
-        {/* Grand Mountain-Sea Entrance Staircase & 72-Car Park Drop-Off Plaza connecting Guihang Rd directly to Moon Ring (Page 9 & Image 03!) */}
-        <group position={[324, 2.8, -104]} rotation={[0, 0.08, 0]}>
+        {/* ⑤ 公园入口广场 (Central Dark-Asphalt & Stone Drop-Off Plaza between West & East Acoustic Sheds, Plan C #5!) */}
+        <group position={[319, 2.85, -96]}>
           <mesh receiveShadow castShadow>
-            <boxGeometry args={[36, 5.5, 24]} />
-            <meshStandardMaterial color={isNight ? '#47505c' : '#dce2e8'} roughness={0.55} />
+            <boxGeometry args={[46, 5.7, 36]} />
+            <meshStandardMaterial color={isNight ? '#303842' : '#58606b'} roughness={0.65} />
           </mesh>
           {[0, 1, 2, 3].map((st) => (
-            <mesh key={st} position={[0, -1.8 + st * 1.1, 13 - st * 1.8]} receiveShadow>
-              <boxGeometry args={[28, 0.8, 2.2]} />
-              <meshStandardMaterial color={isNight ? '#58626e' : '#e8edf2'} roughness={0.5} />
+            <mesh key={st} position={[0, -1.6 + st * 1.1, 18.5 - st * 1.8]} receiveShadow>
+              <boxGeometry args={[36, 0.8, 2.2]} />
+              <meshStandardMaterial color={isNight ? '#58626e' : '#dce2e8'} roughness={0.5} />
             </mesh>
           ))}
         </group>
 
-        {/* ⑩ 隔声棚顶高线公园与光伏采光带 (Connecting Plot A NE corner Units 4/5 across Weiwu Rd to Sports Park, Page 5 & 74!) */}
-        <group position={[118, 5.6, -134]} rotation={[0, -0.24, 0]}>
-          <mesh position={[0, 1.8, 0]} castShadow receiveShadow>
-            <boxGeometry args={[108, 3.6, 34]} />
-            <meshStandardMaterial color={isNight ? '#333d47' : '#dce2e8'} roughness={0.55} />
+        {/* ================= ⑩ 西段与东段有机叶脉流线网格隔音棚 (Exact Match to Plan C Red Boxes!) ================= */}
+        <group name="organic-cellular-acoustic-sheds">
+          {/* West Acoustic Shed (Left Red Box: between Plot A / Yucai School & Basketball/Tennis Courts) */}
+          <mesh geometry={westAcousticShedGeo} castShadow receiveShadow>
+            <meshPhysicalMaterial
+              map={westShedTex}
+              color={isNight ? '#9db0c4' : '#ffffff'}
+              emissive={isNight ? '#3c5f82' : '#000000'}
+              emissiveIntensity={isNight ? 0.35 : 0}
+              roughness={0.28}
+              metalness={0.22}
+              clearcoat={0.6}
+              side={THREE.DoubleSide}
+            />
           </mesh>
-          {/* High-Line Rooftop Linear Lawn & Photovoltaic Acoustic Skylight Strips */}
-          <mesh position={[0, 3.7, -4]} receiveShadow>
-            <boxGeometry args={[102, 0.25, 18]} />
-            <meshStandardMaterial color={isNight ? '#214d2e' : '#58a34d'} roughness={0.84} />
+          {/* West Shed Supporting Colonnade Base Wall */}
+          {[102, 134, 166, 198, 230, 262, 286].map((wx, wi) => {
+            const wz = -114 + Math.min(1, wi / 4) * 28;
+            return (
+              <React.Fragment key={`wcol-${wi}`}>
+                <mesh position={[wx, 3.3, wz + 15]} castShadow>
+                  <cylinderGeometry args={[0.38, 0.45, 6.6, 8]} />
+                  <meshStandardMaterial color="#cfd7e0" metalness={0.4} roughness={0.45} />
+                </mesh>
+                {/* Row of Perimeter Street Trees lining South Edge of West Shed (Plan C!) */}
+                <group position={[wx, 0.4, wz + 20]} scale={0.78}>
+                  <mesh position={[0, 1.6, 0]}>
+                    <cylinderGeometry args={[0.14, 0.24, 3.2, 6]} />
+                    <meshStandardMaterial color="#59483a" />
+                  </mesh>
+                  <mesh position={[0, 3.8, 0]} scale={[1.15, 0.85, 1.15]} castShadow>
+                    <icosahedronGeometry args={[1.9, 1]} />
+                    <meshStandardMaterial color={isNight ? '#1e452b' : '#4e964b'} roughness={0.84} />
+                  </mesh>
+                </group>
+              </React.Fragment>
+            );
+          })}
+
+          {/* East Acoustic Shed ⑩ (Right Red Box: between D-Plot & 5-a-side Football / Lawn Amphitheater / Cultural Center) */}
+          <mesh geometry={eastAcousticShedGeo} castShadow receiveShadow>
+            <meshPhysicalMaterial
+              map={westShedTex}
+              color={isNight ? '#9db0c4' : '#ffffff'}
+              emissive={isNight ? '#3c5f82' : '#000000'}
+              emissiveIntensity={isNight ? 0.35 : 0}
+              roughness={0.28}
+              metalness={0.22}
+              clearcoat={0.6}
+              side={THREE.DoubleSide}
+            />
           </mesh>
-          {[-32, -10, 12, 34].map((px, pi) => (
-            <mesh key={pi} position={[px, 3.82, 8]}>
-              <boxGeometry args={[16, 0.22, 8.5]} />
-              <meshPhysicalMaterial
-                color={isNight ? '#294866' : '#4e7ca3'}
-                roughness={0.14}
-                metalness={0.45}
-                clearcoat={1}
+          {[356, 386, 418, 450, 482, 514].map((ex, ei) => {
+            const ez = -88 - ei * 11.5;
+            return (
+              <mesh key={`ecol-${ei}`} position={[ex, 3.3, ez + 15]} castShadow>
+                <cylinderGeometry args={[0.38, 0.45, 6.6, 8]} />
+                <meshStandardMaterial color="#cfd7e0" metalness={0.4} roughness={0.45} />
+              </mesh>
+            );
+          })}
+        </group>
+
+        {/* ================= 隔音棚上方多层空中跨桥人行通道 (Elevated Overpass Pedestrian Skywalks!) ================= */}
+        <group name="acoustic-shed-pedestrian-overpasses">
+          {overpassDecks.map((geo, idx) => (
+            <mesh key={`opd-${idx}`} geometry={geo} castShadow receiveShadow>
+              <meshStandardMaterial
+                color={isNight ? '#d6e2f0' : '#f7f9fc'}
+                emissive={isNight ? '#4f74a3' : '#000000'}
+                emissiveIntensity={isNight ? 0.42 : 0}
+                roughness={0.32}
+                metalness={0.14}
               />
             </mesh>
           ))}
+          {overpassWalkways.map((geo, idx) => (
+            <mesh key={`opw-${idx}`} geometry={geo}>
+              <meshStandardMaterial
+                color={isNight ? '#58b4ff' : '#2d7fb8'}
+                emissive={isNight ? '#4da6ff' : '#000000'}
+                emissiveIntensity={isNight ? 0.95 : 0}
+                roughness={0.45}
+              />
+            </mesh>
+          ))}
+          {/* Overpass Bridge Piers straddling the Acoustic Sheds */}
+          {[
+            [116, 11.4, -110],
+            [206, 11.6, -86],
+            [204, 5.5, -64],
+            [385, 11.8, -92],
+            [460, 12.2, -114],
+          ].map(([px, py, pz], pi) => (
+            <mesh key={`opp-${pi}`} position={[px, py / 2, pz]} castShadow>
+              <cylinderGeometry args={[0.34, 0.42, py, 8]} />
+              <meshStandardMaterial color="#dce3ec" metalness={0.45} roughness={0.38} />
+            </mesh>
+          ))}
         </group>
 
-        {/* ================= ④ 丛林觅氧 · 综合运动区 (2篮球场 + 2网球场 + ③ 滑板极限碗池 + ⑤ 儿童探索区, Page 7 & 29!) ================= */}
-        <group position={[224, 5.72, -142]}>
-          {/* Silver-Grey Sports Plaza Apron */}
+        {/* ================= ④ 室外篮球场/网球场 + ③ 极限运动场 ================= */}
+        <group position={[224, 5.74, -148]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-            <planeGeometry args={[104, 54]} />
+            <planeGeometry args={[102, 48]} />
             <meshStandardMaterial color={isNight ? '#3a434d' : '#cfd6de'} roughness={0.68} />
           </mesh>
 
-          {/* ③ Concrete Extreme Skate Bowl & Pump Track (`极限运动场`, West end under Skybridge, Page 28!) */}
-          <group position={[-42, 0.12, 2]}>
+          {/* ③ Concrete Extreme Skate Bowl */}
+          <group position={[44, 0.12, 8]}>
             <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-              <circleGeometry args={[11.5, 28]} />
+              <circleGeometry args={[10.5, 28]} />
               <meshStandardMaterial color={isNight ? '#4c545e' : '#dce1e6'} roughness={0.52} />
             </mesh>
-            {[-4.2, 3.8].map((bx, bi) => (
-              <mesh key={bi} rotation={[-Math.PI / 2, 0, 0]} position={[bx, 0.06, bi === 0 ? -2.5 : 2.8]}>
-                <ringGeometry args={[2.2, 4.4, 24]} />
+            {[-3.6, 3.4].map((bx, bi) => (
+              <mesh key={bi} rotation={[-Math.PI / 2, 0, 0]} position={[bx, 0.06, bi === 0 ? -2.2 : 2.4]}>
+                <ringGeometry args={[2.0, 4.0, 24]} />
                 <meshStandardMaterial color="#b4bcc6" roughness={0.45} />
               </mesh>
             ))}
           </group>
 
-          {/* 2 International Standard Tennis Courts (`23.8m × 11m`, Indigo & Acrylic Green, Page 29!) */}
-          {[-17, 1].map((tx, ti) => (
+          {/* 2 Tennis Courts */}
+          {[-32, -14].map((tx, ti) => (
             <group key={`tennis-${ti}`} position={[tx, 0.08, 0]}>
               <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                <planeGeometry args={[15.5, 31]} />
+                <planeGeometry args={[15.5, 30]} />
                 <meshStandardMaterial color="#2c5f9e" roughness={0.65} />
               </mesh>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
                 <planeGeometry args={[11.0, 23.8]} />
                 <meshStandardMaterial color="#3c8c6e" roughness={0.62} />
               </mesh>
-              {/* Tennis Center Net */}
               <mesh position={[0, 0.55, 0]}>
                 <boxGeometry args={[11.4, 0.95, 0.08]} />
                 <meshStandardMaterial color="#f2f6fa" wireframe />
@@ -315,11 +578,11 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
             </group>
           ))}
 
-          {/* 2 International FIBA Silicon-PU Basketball Courts (`28m × 15m`, Two-Tone Blue, Page 29!) */}
-          {[20, 39].map((bx, bi) => (
+          {/* 2 Basketball Courts */}
+          {[5, 24].map((bx, bi) => (
             <group key={`bball-${bi}`} position={[bx, 0.08, 0]}>
               <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                <planeGeometry args={[17.2, 31]} />
+                <planeGeometry args={[17.2, 30]} />
                 <meshStandardMaterial color="#275996" roughness={0.65} />
               </mesh>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
@@ -335,9 +598,8 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
             </group>
           ))}
 
-          {/* Court High-Mast Sports Floodlights */}
-          {[-26, 10, 46].map((lx, li) => (
-            <group key={li} position={[lx, 0, -18]}>
+          {[-26, 8, 36].map((lx, li) => (
+            <group key={li} position={[lx, 0, -17]}>
               <mesh position={[0, 7.5, 0]}>
                 <cylinderGeometry args={[0.14, 0.22, 15, 6]} />
                 <meshStandardMaterial color="#5c6670" />
@@ -354,11 +616,10 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           ))}
         </group>
 
-        {/* ================= ⑧ 25m「海上升明月」发光圆环城市地标 + 镜面水景主入口广场 + 低碳雨水花园 (Page 39–41, 70, 76!) ================= */}
-        <group position={[318, 5.7, -126]}>
-          {/* Black-Mirror Reflection Water Pool at Entrance Plaza (Page 40!) */}
+        {/* ================= ⑧ 25m「海上升明月」环形构筑 + ⑨ 雨水收集渠 ================= */}
+        <group position={[318, 5.72, -132]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 4]} receiveShadow>
-            <planeGeometry args={[38, 26]} />
+            <planeGeometry args={[36, 24]} />
             <meshPhysicalMaterial
               normalMap={waterNormal}
               normalScale={new THREE.Vector2(0.22, 0.22)}
@@ -370,13 +631,11 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
             />
           </mesh>
 
-          {/* Low-Carbon Rainwater Bioswale Garden behind the Moon Ring (`低碳雨水花园`, Page 24!) */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-6, 0.1, -22]} receiveShadow>
-            <circleGeometry args={[14, 28]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-12, 0.1, -18]} receiveShadow>
+            <circleGeometry args={[13, 28]} />
             <meshStandardMaterial color={isNight ? '#16454f' : '#2e8c85'} roughness={0.55} />
           </mesh>
 
-          {/* Monumental 25m-Tall Sculpted White "海上升明月" Ring Landmark (Glowing Starlight Violet-Cyan-Pearl at Night, Page 40!) */}
           <group position={[0, 12.8, 0]} rotation={[0, 0.22, 0.08]}>
             <mesh castShadow>
               <torusGeometry args={[11.6, 1.45, 24, 72]} />
@@ -389,7 +648,6 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
                 clearcoat={0.9}
               />
             </mesh>
-            {/* Inner Crescent Starlight Mist/Light-Curtain Ring Core at Night (Page 40 & 41!) */}
             <mesh>
               <torusGeometry args={[10.2, 0.42, 16, 64]} />
               <meshStandardMaterial
@@ -405,20 +663,19 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           )}
         </group>
 
-        {/* ================= ⑥ 2片标准五人制绿茵足球场 (1,800㎡, Page 7 & Page 46!) ================= */}
-        <group position={[376, 5.75, -138]}>
-          {[-14, 14].map((fx, fi) => (
+        {/* ================= ⑥ 五人足球场 + ① 草坪剧场 + 文体中心露天球场 (Plan C Upper-Right!) ================= */}
+        <group position={[372, 5.75, -144]}>
+          {[-13, 13].map((fx, fi) => (
             <group key={fi} position={[fx, 0, 0]}>
               <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-                <planeGeometry args={[23, 40]} />
+                <planeGeometry args={[22, 38]} />
                 <meshStandardMaterial color={fi === 0 ? '#3f9642' : '#4aa34d'} roughness={0.78} />
               </mesh>
-              {/* Crisp White 5-a-side Touchlines */}
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-                <ringGeometry args={[3.4, 3.65, 24]} />
+                <ringGeometry args={[3.2, 3.45, 24]} />
                 <meshBasicMaterial color="#f2f6fa" />
               </mesh>
-              {[-18.5, 18.5].map((gz, gi) => (
+              {[-17.5, 17.5].map((gz, gi) => (
                 <mesh key={gi} position={[0, 1.1, gz]}>
                   <boxGeometry args={[4.2, 2.1, 0.25]} />
                   <meshStandardMaterial color="#f5f8fc" wireframe />
@@ -428,14 +685,12 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           ))}
         </group>
 
-        {/* ================= ① 300㎡ 伴山草坪剧场 & 林下台阶剧场 (Stepping into 文体中心, Page 7 & 20!) ================= */}
-        <group position={[438, 5.75, -138]} rotation={[0, -0.35, 0]}>
-          {/* Central Circular Open-Air Lawn Stage */}
+        {/* ① 草坪剧场 LAWN THEATER */}
+        <group position={[434, 5.75, -146]} rotation={[0, -0.35, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.1, 0]} receiveShadow>
-            <circleGeometry args={[16.5, 36]} />
+            <circleGeometry args={[16.0, 36]} />
             <meshStandardMaterial color={isNight ? '#245432' : '#5cb34c'} roughness={0.82} />
           </mesh>
-          {/* 4 Concentric Crescent White-Stone & Turf Amphitheater Seating Tiers */}
           {[1, 2, 3, 4].map((tier) => (
             <mesh
               key={tier}
@@ -445,7 +700,7 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
               castShadow
             >
               <ringGeometry
-                args={[14.5 + tier * 2.8, 16.2 + tier * 2.8, 36, 1, 0.15, Math.PI * 1.15]}
+                args={[14.0 + tier * 2.7, 15.7 + tier * 2.7, 36, 1, 0.15, Math.PI * 1.15]}
               />
               <meshStandardMaterial
                 color={tier % 2 === 0 ? '#65b553' : '#ebeff5'}
@@ -455,7 +710,21 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           ))}
         </group>
 
-        {/* ================= ② 840m 纯白流线型空中运动慢跑连桥 (Elevated White GRC Ribbon Bridge, Page 7, 16, 25!) ================= */}
+        {/* 文体中心露天网球/泳池平台 (Plan C Upper-Right white rectangular court deck north of East Acoustic Shed!) */}
+        <group position={[492, 6.2, -168]} rotation={[0, -0.52, 0]}>
+          <mesh receiveShadow castShadow>
+            <boxGeometry args={[48, 1.2, 32]} />
+            <meshStandardMaterial color={isNight ? '#444e59' : '#e2e7ed'} roughness={0.55} />
+          </mesh>
+          {[-11, 11].map((cx, ci) => (
+            <mesh key={ci} rotation={[-Math.PI / 2, 0, 0]} position={[cx, 0.65, 0]}>
+              <planeGeometry args={[18, 25]} />
+              <meshStandardMaterial color={ci === 0 ? '#3a88b8' : '#469678'} roughness={0.5} />
+            </mesh>
+          ))}
+        </group>
+
+        {/* ================= ② 840m 纯白流线型空中运动慢跑连桥 ================= */}
         <group name="elevated-running-skybridge">
           <mesh geometry={bridgeDeckGeo} castShadow receiveShadow>
             <meshStandardMaterial
@@ -466,7 +735,6 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
               metalness={0.15}
             />
           </mesh>
-          {/* Translucent Glass Guardrail & Cyan Running Surface Accent */}
           <mesh geometry={bridgeRailGeo}>
             <meshPhysicalMaterial
               color={isNight ? '#7dc4ff' : '#3a9db5'}
@@ -474,10 +742,9 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
               emissiveIntensity={isNight ? 0.85 : 0}
               roughness={0.15}
               transparent
-              opacity={0.62}
+              opacity={0.65}
             />
           </mesh>
-          {/* Slender Architectural Steel Columns supporting Skybridge */}
           {bridgeColumns.map(([cx, cy, cz, ch], idx) => (
             <mesh key={idx} position={[cx, cy, cz]} castShadow>
               <cylinderGeometry args={[0.32, 0.38, ch, 8]} />
@@ -486,14 +753,13 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           ))}
         </group>
 
-        {/* Lush Shade Tree Groves across Sports Park Plazas & Amphitheater Rim (Page 7 & Page 40!) */}
+        {/* Shade Tree Groves across Sports Park */}
         {[
-          [148, -124], [158, -158], [174, -120], [278, -120], [292, -156],
-          [302, -114], [336, -114], [344, -156], [356, -162], [408, -116],
-          [416, -164], [462, -118], [472, -152], [452, -166], [266, -162],
-          [198, -114], [244, -114], [398, -162],
+          [148, -142], [164, -162], [278, -132], [292, -162],
+          [344, -162], [356, -168], [406, -128], [416, -168],
+          [462, -132], [452, -172], [266, -166], [398, -168],
         ].map(([tx, tz], ti) => (
-          <group key={`sp-tree-${ti}`} position={[tx, 5.7, tz]} scale={0.9 + (ti % 3) * 0.18}>
+          <group key={`sp-tree-${ti}`} position={[tx, 5.7, tz]} scale={0.9 + (ti % 3) * 0.16}>
             <mesh position={[0, 1.8, 0]} castShadow>
               <cylinderGeometry args={[0.16, 0.28, 3.6, 6]} />
               <meshStandardMaterial color="#59483a" roughness={0.9} />
@@ -510,7 +776,7 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
         ))}
       </group>
 
-      {/* ================= ⑪ 栖山海境 · 600m 悬崖架空登山栈道 + 压型钢锈板观海挑台 + 218.3m 山顶观景平台 (Page 46–53!) ================= */}
+      {/* ================= ⑪ 栖山海境 · 600m 悬崖架空登山栈道 + 压型钢锈板观海挑台 + 218.3m 山顶观景平台 ================= */}
       <group
         name="cliff-plank-hiking-trail"
         onClick={(e) => {
@@ -518,8 +784,7 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           onSelectFacility('chiwan-mountain');
         }}
       >
-        {/* ① "赤湾山径" Bright Yellow Trailhead Totem Sign at Foot of Trail (Page 47!) */}
-        <mesh position={[250, 7.2, -170]} castShadow>
+        <mesh position={[250, 7.2, -172]} castShadow>
           <boxGeometry args={[0.9, 2.8, 0.45]} />
           <meshStandardMaterial
             color="#f2c94c"
@@ -529,7 +794,6 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           />
         </mesh>
 
-        {/* Switchback Galvanized-Grating Elevated Plank Walk Segments + Support Piers + Warm Bamboo Handrails */}
         {hikingSegments.map((seg, idx) => (
           <React.Fragment key={idx}>
             {seg.pierPos && seg.pierH && (
@@ -564,7 +828,6 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           </React.Fragment>
         ))}
 
-        {/* ③ 3 Cantilevered Corten-Steel ("仿集装箱侧板压型钢锈板") Cliff Sea-Viewing Balconies (exact match to Page 48 & 49!) */}
         {viewingDecks.map((pos, idx) => (
           <group key={idx} position={pos}>
             <mesh castShadow>
@@ -575,7 +838,6 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
               <boxGeometry args={[4.1, 0.2, 9.0]} />
               <meshStandardMaterial color="#9aa3ad" metalness={0.6} roughness={0.4} />
             </mesh>
-            {/* Diagonal Steel Strut bracing into Cliff Rock */}
             <mesh position={[0, -2.4, -2.5]} rotation={[0.65, 0, 0]}>
               <boxGeometry args={[0.45, 0.45, 7.2]} />
               <meshStandardMaterial color="#6e7782" metalness={0.7} roughness={0.35} />
@@ -583,7 +845,6 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
           </group>
         ))}
 
-        {/* ⑤ 218.3m 文天祥山顶瞰海观景大平台 (Summit Sea-Viewing Sky-Deck, Page 46 & Page 53!) */}
         <group position={peakPlatformPos}>
           <mesh position={[0, 0.4, 3]} castShadow>
             <cylinderGeometry args={[11.5, 9.2, 1.4, 6]} />
@@ -611,7 +872,7 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       {/* ================= 3D 悬浮地标标签 ================= */}
       {showLabels && (
         <>
-          <Html position={[318, 34, -126]} center zIndexRange={[8, 0]}>
+          <Html position={[318, 34, -132]} center zIndexRange={[8, 0]}>
             <button
               type="button"
               className="scene-landmark-tag scene-landmark-metro"
@@ -619,6 +880,12 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
             >
               赤湾运动公园 · 海上升明月地标
             </button>
+          </Html>
+          <Html position={[212, 15, -88]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">隔音棚及跨桥人行通道 (西段)</div>
+          </Html>
+          <Html position={[426, 15, -106]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">隔音棚及跨桥人行通道 (东段⑩)</div>
           </Html>
           <Html
             position={[peakPlatformPos[0], peakPlatformPos[1] + 10, peakPlatformPos[2]]}
@@ -630,7 +897,7 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
               className="scene-landmark-tag scene-landmark-mountain"
               onClick={() => onSelectFacility('chiwan-mountain')}
             >
-              栖山海境登山栈道 · 山顶观景台
+              栖山海境登山栈道 · 文天祥纪念公园观景台
             </button>
           </Html>
         </>
