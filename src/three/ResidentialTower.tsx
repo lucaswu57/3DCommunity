@@ -38,14 +38,14 @@ const WING_BLOCKS: Record<
     balconySize: [number, number];
   }
 > = {
-  '01': { pos: [-10.0, -8.8], size: [9.4, 8.2], balconyOffset: [-10.0, -13.15], balconySize: [5.2, 0.7] },
-  '02': { pos: [-11.4, -0.8], size: [8.8, 7.8], balconyOffset: [-16.05, -0.8], balconySize: [0.7, 4.6] },
-  '03': { pos: [-11.0, 7.6], size: [8.8, 8.8], balconyOffset: [-11.2, 12.28], balconySize: [5.4, 0.72] },
-  '04': { pos: [-4.5, 9.0], size: [6.4, 8.4], balconyOffset: [-4.5, 13.48], balconySize: [4.4, 0.72] },
-  '05': { pos: [4.5, 9.0], size: [6.4, 8.4], balconyOffset: [4.5, 13.48], balconySize: [4.4, 0.72] },
-  '06': { pos: [11.0, 7.6], size: [8.8, 8.8], balconyOffset: [11.2, 12.28], balconySize: [5.4, 0.72] },
-  '07': { pos: [11.4, -0.8], size: [8.8, 7.8], balconyOffset: [16.05, -0.8], balconySize: [0.7, 4.6] },
-  '08': { pos: [10.0, -8.8], size: [9.4, 8.2], balconyOffset: [10.0, -13.15], balconySize: [5.2, 0.7] },
+  '01': { pos: [-10.0, -8.85], size: [9.3, 8.05], balconyOffset: [-10.0, -13.15], balconySize: [5.2, 0.7] },
+  '02': { pos: [-11.4, -0.8], size: [8.7, 7.75], balconyOffset: [-16.05, -0.8], balconySize: [0.7, 4.6] },
+  '03': { pos: [-11.3, 7.6], size: [8.2, 8.75], balconyOffset: [-11.2, 12.28], balconySize: [5.4, 0.72] },
+  '04': { pos: [-4.2, 9.0], size: [5.8, 8.35], balconyOffset: [-4.5, 13.48], balconySize: [4.4, 0.72] },
+  '05': { pos: [4.2, 9.0], size: [5.8, 8.35], balconyOffset: [4.5, 13.48], balconySize: [4.4, 0.72] },
+  '06': { pos: [11.3, 7.6], size: [8.2, 8.75], balconyOffset: [11.2, 12.28], balconySize: [5.4, 0.72] },
+  '07': { pos: [11.4, -0.8], size: [8.7, 7.75], balconyOffset: [16.05, -0.8], balconySize: [0.7, 4.6] },
+  '08': { pos: [10.0, -8.85], size: [9.3, 8.05], balconyOffset: [10.0, -13.15], balconySize: [5.2, 0.7] },
 };
 
 // Shared rounded-rectangle bullnose cornice geometry matching Photos 04, 14, 15!
@@ -224,6 +224,7 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
 
   const handleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+    if (e.delta > 5) return;
     const hit = resolveHit(e);
     if (hit) {
       onSelectUnit({
@@ -403,11 +404,12 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                   color={isNight ? '#ffe3b5' : '#b8d1e3'}
                   emissive={isNight ? new THREE.Color(zone.color) : new THREE.Color('#000000')}
                   emissiveIntensity={isNight ? 0.22 : 0}
-                  roughness={0.08}
-                  metalness={0.12}
+                  roughness={0.18}
+                  metalness={0.1}
                   transparent
+                  depthWrite={false}
                   opacity={isNight ? 0.32 : 0.26}
-                  clearcoat={1}
+                  clearcoat={0.6}
                 />
               </mesh>
             )}
@@ -535,13 +537,13 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
                   map={facadeMap}
                   roughnessMap={roughnessMap}
                   bumpMap={bumpMap}
-                  bumpScale={0.09}
+                  bumpScale={0.016}
                   emissiveMap={hasLamp ? emissiveMap : null}
                   emissive={hasLamp ? new THREE.Color('#ffffff') : new THREE.Color('#000000')}
                   emissiveIntensity={0.84 * lampFactor}
                   color={showColorMap ? aptSpec.colorTag : '#f5efe8'}
-                  metalness={0.2}
-                  envMapIntensity={THREE.MathUtils.lerp(1.25, 0.72, nightFactor)}
+                  metalness={0.16}
+                  envMapIntensity={THREE.MathUtils.lerp(0.88, 0.58, nightFactor)}
                 />
               </mesh>
 
@@ -608,12 +610,13 @@ export const ResidentialTower: React.FC<ResidentialTowerProps> = ({
           <boxGeometry args={[1, 1, 1]} />
           <meshPhysicalMaterial
             color={isNight ? '#486882' : '#9ac2de'}
-            roughness={0.07}
-            metalness={0.2}
+            roughness={0.22}
+            metalness={0.15}
             transparent
+            depthWrite={false}
             opacity={0.54}
-            envMapIntensity={1.45}
-            clearcoat={1}
+            envMapIntensity={0.85}
+            clearcoat={0.5}
           />
         </instancedMesh>
       </group>

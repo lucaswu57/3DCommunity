@@ -280,12 +280,12 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
 
   return (
     <group name="chiwan-environment">
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.15, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.45, 0]} receiveShadow>
         <planeGeometry args={[3400, 3000]} />
         <meshStandardMaterial color={groundTint} roughness={0.9} />
       </mesh>
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[40, -0.05, 20]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[40, -0.18, 20]} receiveShadow>
         <planeGeometry args={[1280, 580]} />
         <meshStandardMaterial color={groundTint} roughness={0.88} />
       </mesh>
@@ -297,6 +297,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         castShadow
         onClick={(e) => {
           e.stopPropagation();
+          if (e.delta > 5) return;
           onSelectFacility('chiwan-mountain');
         }}
       >
@@ -370,22 +371,25 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
       {/* ================= 东北/北向远景天际线：330m 扭转玻璃幕墙「世茂前海中心」+ 赤湾学校红砖「里仁楼」(Photo 08!) ================= */}
       {/* ================= 小区西侧真实开阔草地 & 赤湾路南侧生态草坪绿地/步道/营地（告别单调灰板，山后零建筑！） ================= */}
       <group name="west-open-land-and-south-lawns">
-        {/* West Open Meadow Parcel west of Yingpan Rd */}
-        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-355, 0.04, 52]} receiveShadow>
-          <planeGeometry args={[380, 175]} />
+        {/* West Open Meadow Parcel strictly WEST of Yingpan Rd (x < -165 so Yingpan Rd sits cleanly between Plot A & West Meadow!) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-372, 0.05, 54]} receiveShadow>
+          <planeGeometry args={[365, 175]} />
           <meshStandardMaterial color={meadowTint} roughness={0.9} />
         </mesh>
         {/* Natural dirt/gravel clearings on West vacant parcel */}
-        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-285, 0.06, 56]} receiveShadow>
-          <planeGeometry args={[165, 95]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-298, 0.11, 58]} receiveShadow>
+          <planeGeometry args={[158, 92]} />
           <meshStandardMaterial
             color={'#' + new THREE.Color('#aeb8a4').lerp(new THREE.Color('#1d2622'), nightFactor).getHexString()}
             roughness={0.92}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
           />
         </mesh>
 
         {/* South of ShenTie XiFu across Chiwan Rd: Expansive Coastal Greenbelt Lawns, Park Paths & Shade Trees! */}
-        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-65, 0.12, 258]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-65, 0.06, 258]} receiveShadow>
           <planeGeometry args={[920, 215]} />
           <meshStandardMaterial color={meadowTint} roughness={0.88} />
         </mesh>
@@ -400,20 +404,29 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <mesh
             key={li}
             rotation={[-Math.PI / 2, 0, 0.11]}
-            position={[lw.pos[0], 0.17, lw.pos[1]]}
+            position={[lw.pos[0], 0.15, lw.pos[1]]}
             receiveShadow
           >
             <planeGeometry args={lw.size} />
-            <meshStandardMaterial color={lushLawnTint} roughness={0.85} />
+            <meshStandardMaterial
+              color={lushLawnTint}
+              roughness={0.85}
+              polygonOffset
+              polygonOffsetFactor={-1}
+              polygonOffsetUnits={-1}
+            />
           </mesh>
         ))}
 
         {/* Curved Park Footpath Ribbon across South Greenbelt */}
-        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-60, 0.19, 276]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-60, 0.23, 276]} receiveShadow>
           <planeGeometry args={[760, 4.5]} />
           <meshStandardMaterial
             color={'#' + new THREE.Color('#d8cfc2').lerp(new THREE.Color('#34383d'), nightFactor).getHexString()}
             roughness={0.75}
+            polygonOffset
+            polygonOffsetFactor={-2}
+            polygonOffsetUnits={-2}
           />
         </mesh>
 
@@ -617,15 +630,15 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
 
       {/* Arterial Road Network: 赤湾路大幅向西延伸超2.1公里直达左炮台山北侧与深水码头! */}
       <group name="road-network">
-        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-230, 0.08, 157]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, 0.11]} position={[-230, 0.28, 157]} receiveShadow>
           <planeGeometry args={[2150, 25]} />
-          <meshStandardMaterial map={roadTexMain} roughness={0.8} />
+          <meshStandardMaterial map={roadTexMain} roughness={0.8} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
 
         {/* 天祥路 (Tianxiang Rd — branching south around east foot of 左炮台山 to Port, Real Map!) */}
-        <mesh rotation={[-Math.PI / 2, 0, 1.32]} position={[-525, 0.09, 320]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, 1.32]} position={[-525, 0.26, 320]} receiveShadow>
           <planeGeometry args={[290, 16]} />
-          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
         </mesh>
 
         <group position={[35, 0.65, 128]} rotation={[0, 0.11, 0]}>
@@ -663,37 +676,46 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           </group>
         </group>
 
-        <mesh rotation={[-Math.PI / 2, 0, 0.52]} position={[-42, 0.1, -98]} receiveShadow>
-          <planeGeometry args={[315, 13.5]} />
-          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+        {/* 威武路 (Weiwu Road — strictly NORTHWEST outside Plot A red-line, linking Yingpan Rd north end (-186,-22) to (+32,-162)!) */}
+        <mesh rotation={[-Math.PI / 2, 0, 0.5709]} position={[-77, 0.26, -92]} receiveShadow>
+          <planeGeometry args={[260, 13.5]} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
         </mesh>
 
-        <mesh rotation={[-Math.PI / 2, 0, 1.22]} position={[-142, 0.1, 56]} receiveShadow>
-          <planeGeometry args={[215, 14]} />
-          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+        {/* 营盘路 (Yingpan Road — strictly WEST of ShenTie XiFu Plot A red-line! Parallel ~15m outside west podium wall from (-120,+145) at Chiwan Rd to (-186,-22) at Weiwu Rd!) */}
+        <mesh rotation={[-Math.PI / 2, 0, -1.1944]} position={[-148, 0.22, 60]} receiveShadow>
+          <planeGeometry args={[178, 22]} />
+          <meshStandardMaterial
+            color={'#' + new THREE.Color('#cfd5dc').lerp(new THREE.Color('#28303a'), nightFactor).getHexString()}
+            roughness={0.85}
+          />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, -1.1944]} position={[-153, 0.29, 61.5]} receiveShadow>
+          <planeGeometry args={[180, 14]} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
 
-        <mesh rotation={[-Math.PI / 2, 0, -1.18]} position={[136, 0.1, -12]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, -1.18]} position={[136, 0.26, -12]} receiveShadow>
           <planeGeometry args={[250, 13.5]} />
-          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
         </mesh>
 
         {/* 归航路 (Guihang Road — connects flush into Sports Park ⑤ Entrance Plaza z=-92, Plan C!) */}
-        <mesh rotation={[-Math.PI / 2, 0, -1.46]} position={[326, 0.12, 4]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, -1.46]} position={[326, 0.29, 4]} receiveShadow>
           <planeGeometry args={[224, 16]} />
-          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
 
         {/* 福佑路 (Fuyou Road — terminates cleanly at Wenzhong Rd T-intersection) */}
-        <mesh rotation={[-Math.PI / 2, 0, -1.42]} position={[506, 0.11, -18]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, -1.42]} position={[506, 0.27, -18]} receiveShadow>
           <planeGeometry args={[196, 15]} />
-          <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+          <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
         </mesh>
 
         {/* 兴海大道 (Xinghai Avenue — Eastern arterial corridor linking Chiwan to Prince Bay / Qianhai, Aerial & Map!) */}
-        <mesh rotation={[-Math.PI / 2, 0, -1.08]} position={[645, 0.14, 95]} receiveShadow>
+        <mesh rotation={[-Math.PI / 2, 0, -1.08]} position={[645, 0.31, 95]} receiveShadow>
           <planeGeometry args={[760, 26]} />
-          <meshStandardMaterial map={roadTexMain} roughness={0.8} />
+          <meshStandardMaterial map={roadTexMain} roughness={0.8} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
 
         {Array.from({ length: 28 }).map((_, idx) => {
@@ -722,6 +744,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
       <group
         onClick={(e) => {
           e.stopPropagation();
+          if (e.delta > 5) return;
           onSelectFacility('zuopaotai-metro');
         }}
       >
@@ -823,6 +846,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         name="yucai-qiuzhen-school"
         onClick={(e) => {
           e.stopPropagation();
+          if (e.delta > 5) return;
           onSelectFacility('c-plot-school');
         }}
       >
@@ -843,26 +867,26 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           {[-48, 48].map((gz, gi) => (
             <mesh key={gi} position={[0, 1.4, gz]}>
               <boxGeometry args={[7.4, 2.6, 0.3]} />
-              <meshStandardMaterial color="#f5f7fa" wireframe />
+              <meshStandardMaterial color="#f5f7fa" transparent opacity={0.5} depthWrite={false} />
             </mesh>
           ))}
         </group>
 
-        {/* Two Two-Tone Blue Basketball Courts + Tall White Diamond-Mesh Ball-Stop Fence (Photo 01 & Photo 06!) */}
+        {/* Two Two-Tone Blue Basketball Courts + Tall White Ball-Stop Fence (Photo 01 & Photo 06!) */}
         {[38, 69].map((bz, bi) => (
-          <group key={bi} position={[146, 0.38, bz]} rotation={[0, 0.28, 0]}>
+          <group key={bi} position={[146, 0.42, bz]} rotation={[0, 0.28, 0]}>
             <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
               <planeGeometry args={[19, 30]} />
               <meshStandardMaterial color="#2762a6" roughness={0.72} />
             </mesh>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, 0]}>
               <planeGeometry args={[15, 26]} />
-              <meshStandardMaterial color="#4c9be0" roughness={0.68} />
+              <meshStandardMaterial color="#4c9be0" roughness={0.68} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
             </mesh>
-            {/* Tall White Diamond-Mesh Sports Fence surrounding Courts (Photo 01 foreground!) */}
+            {/* Tall White Sports Fence surrounding Courts (non-wireframe to prevent sub-pixel shimmer!) */}
             <mesh position={[-9.5, 2.6, 0]}>
-              <boxGeometry args={[0.12, 5.2, 30]} />
-              <meshStandardMaterial color="#eef3f8" wireframe transparent opacity={0.65} />
+              <boxGeometry args={[0.1, 5.2, 30]} />
+              <meshStandardMaterial color="#eef3f8" transparent opacity={0.28} depthWrite={false} />
             </mesh>
             {[-14, -7, 0, 7, 14].map((fz, fi) => (
               <mesh key={fi} position={[-9.5, 2.6, fz]}>
@@ -1193,10 +1217,10 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <Html position={[506, 4, 24]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">福佑路</div>
           </Html>
-          <Html position={[-148, 3, 45]} center zIndexRange={[8, 0]}>
+          <Html position={[-156, 3.5, 58]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">营盘路</div>
           </Html>
-          <Html position={[-55, 6, -98]} center zIndexRange={[8, 0]}>
+          <Html position={[-86, 5.5, -86]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">威武路</div>
           </Html>
         </>

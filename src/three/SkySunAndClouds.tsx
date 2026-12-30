@@ -160,17 +160,28 @@ export const SkySunAndClouds: React.FC<SkySunAndCloudsProps> = ({
     []
   );
 
-  const { sunArcPoints, sunDisplayPos, sunLabelPos, markerTicks } = useMemo(() => {
+  const seasonLabel =
+    season === 'winter' ? '冬至测光' : season === 'summer' ? '夏至日' : '春秋分';
+
+  const { sunArcPoints, comparisonArcs, sunDisplayPos, sunLabelPos, markerTicks } = useMemo(() => {
     const R_ARC = 680;
     const R_SUN = 2450;
-    const pts: [number, number, number][] = [];
-    for (let h = 6.5; h <= 18.0; h += 0.25) {
-      const info = computeShenzhenSun(h, season);
-      if (info.altitudeDeg > 0.5) {
-        const v = new THREE.Vector3(...info.sunPos).normalize().multiplyScalar(R_ARC);
-        pts.push([v.x, v.y, v.z]);
+    const buildArc = (sKey: SeasonKey) => {
+      const p: [number, number, number][] = [];
+      for (let h = 6.5; h <= 18.0; h += 0.25) {
+        const info = computeShenzhenSun(h, sKey);
+        if (info.altitudeDeg > 0.5) {
+          const v = new THREE.Vector3(...info.sunPos).normalize().multiplyScalar(R_ARC);
+          p.push([v.x, v.y, v.z]);
+        }
       }
-    }
+      return p;
+    };
+
+    const pts = buildArc(season);
+    const others = (['winter', 'equinox', 'summer'] as SeasonKey[])
+      .filter((k) => k !== season)
+      .map((k) => ({ key: k, pts: buildArc(k) }));
 
     const dir = new THREE.Vector3(...solar.sunPos).normalize();
     const curSun = dir.clone().multiplyScalar(R_SUN);
@@ -190,6 +201,7 @@ export const SkySunAndClouds: React.FC<SkySunAndCloudsProps> = ({
 
     return {
       sunArcPoints: pts,
+      comparisonArcs: others,
       sunDisplayPos: [curSun.x, curSun.y, curSun.z] as [number, number, number],
       sunLabelPos: [curSun.x, curSun.y - 95, curSun.z] as [number, number, number],
       markerTicks: ticks,
@@ -359,19 +371,38 @@ export const SkySunAndClouds: React.FC<SkySunAndCloudsProps> = ({
         })}
       </group>
 
-      {/* 4. 3D Sun Disc, Corona & Solar Trajectory Arc (fades smoothly at dusk horizon!) */}
+      {/* 4. 3D Sun Disc, Corona & Solar Trajectory Arc (with Ghost Comparison Solstice Arcs!) */}
       {sunVisibility > 0.01 && (
         <group>
+          {showLabels &&
+            comparisonArcs.map(
+              (arc) =>
+                arc.pts.length >= 2 && (
+                  <Line
+                    key={arc.key}
+                    points={arc.pts}
+                    color="#d8dee8"
+                    lineWidth={1.1}
+                    dashed
+                    dashSize={10}
+                    gapSize={12}
+                    transparent
+                    opacity={0.22 * sunVisibility}
+                    fog={false}
+                  />
+                )
+            )}
+
           {sunArcPoints.length >= 2 && (
             <Line
               points={sunArcPoints}
-              color={solar.goldenFactor > 0.4 ? '#ffb35c' : '#f0a830'}
-              lineWidth={2.2}
+              color={solar.goldenFactor > 0.4 ? '#ffb35c' : '#ffaa22'}
+              lineWidth={2.6}
               dashed
               dashSize={14}
-              gapSize={9}
+              gapSize={8}
               transparent
-              opacity={0.82 * sunVisibility}
+              opacity={0.9 * sunVisibility}
               fog={false}
             />
           )}
@@ -421,7 +452,7 @@ export const SkySunAndClouds: React.FC<SkySunAndCloudsProps> = ({
             <Html position={sunLabelPos} center zIndexRange={[9, 0]}>
               <div className="sun-position-badge" style={{ opacity: sunVisibility }}>
                 <span>
-                  太阳位置 · {formatClock(solarHour)}（高度 {solar.altitudeDeg}° / 方位 {solar.azimuthDeg}°）
+                  {seasonLabel} · 太阳 {formatClock(solarHour)}（高度 {solar.altitudeDeg}° / 方位 {solar.azimuthDeg}°）
                 </span>
               </div>
             </Html>

@@ -243,8 +243,8 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       ],
     ];
 
-    const opDecks = overpassPaths.map((pts) => buildPedestrianOverpassGeo(pts, 2.1, 0, 0.46));
-    const opWalks = overpassPaths.map((pts) => buildPedestrianOverpassGeo(pts, 1.45, 0.47, 0.08));
+    const opDecks = overpassPaths.map((pts) => buildPedestrianOverpassGeo(pts, 2.1, 0, 0.44));
+    const opWalks = overpassPaths.map((pts) => buildPedestrianOverpassGeo(pts, 1.45, 0.5, 0.1));
 
     // 4) Main 840m Sports Park Elevated Running Skybridge Loop ②
     const loopPts = [
@@ -411,6 +411,7 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
       <group
         onClick={(e) => {
           e.stopPropagation();
+          if (e.delta > 5) return;
           onSelectFacility('chiwan-sports-park');
         }}
       >
@@ -521,6 +522,9 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
                 emissive={isNight ? '#4da6ff' : '#000000'}
                 emissiveIntensity={isNight ? 0.95 : 0}
                 roughness={0.45}
+                polygonOffset
+                polygonOffsetFactor={-1}
+                polygonOffsetUnits={-2}
               />
             </mesh>
           ))}
@@ -562,32 +566,32 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
 
           {/* 2 Tennis Courts */}
           {[-32, -14].map((tx, ti) => (
-            <group key={`tennis-${ti}`} position={[tx, 0.08, 0]}>
+            <group key={`tennis-${ti}`} position={[tx, 0.1, 0]}>
               <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
                 <planeGeometry args={[15.5, 30]} />
                 <meshStandardMaterial color="#2c5f9e" roughness={0.65} />
               </mesh>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
                 <planeGeometry args={[11.0, 23.8]} />
-                <meshStandardMaterial color="#3c8c6e" roughness={0.62} />
+                <meshStandardMaterial color="#3c8c6e" roughness={0.62} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
               </mesh>
               <mesh position={[0, 0.55, 0]}>
                 <boxGeometry args={[11.4, 0.95, 0.08]} />
-                <meshStandardMaterial color="#f2f6fa" wireframe />
+                <meshStandardMaterial color="#f2f6fa" transparent opacity={0.55} depthWrite={false} />
               </mesh>
             </group>
           ))}
 
           {/* 2 Basketball Courts */}
           {[5, 24].map((bx, bi) => (
-            <group key={`bball-${bi}`} position={[bx, 0.08, 0]}>
+            <group key={`bball-${bi}`} position={[bx, 0.1, 0]}>
               <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
                 <planeGeometry args={[17.2, 30]} />
                 <meshStandardMaterial color="#275996" roughness={0.65} />
               </mesh>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
                 <planeGeometry args={[15.0, 28.0]} />
-                <meshStandardMaterial color="#468fd4" roughness={0.62} />
+                <meshStandardMaterial color="#468fd4" roughness={0.62} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
               </mesh>
               {[-13.5, 13.5].map((hz, hi) => (
                 <mesh key={hi} position={[0, 2.7, hz]}>
@@ -678,7 +682,7 @@ export const ChiwanSportsPark: React.FC<ChiwanSportsParkProps> = ({
               {[-17.5, 17.5].map((gz, gi) => (
                 <mesh key={gi} position={[0, 1.1, gz]}>
                   <boxGeometry args={[4.2, 2.1, 0.25]} />
-                  <meshStandardMaterial color="#f5f8fc" wireframe />
+                  <meshStandardMaterial color="#f5f8fc" transparent opacity={0.5} depthWrite={false} />
                 </mesh>
               ))}
             </group>

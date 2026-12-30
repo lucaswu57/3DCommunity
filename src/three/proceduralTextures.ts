@@ -154,8 +154,8 @@ export function getTowerFacadeTextures() {
       ctx.fillRect(bay.x + 2, wy + Math.floor(wh * 0.5), bay.w - 4, 3.5);
     }
 
-    // Mirror-smooth glass roughness (0.07)
-    rctx.fillStyle = 'rgb(18,18,18)';
+    // Satin Low-E glass roughness (0.28 — avoids sub-pixel specular firefly shimmer during camera rotation!)
+    rctx.fillStyle = 'rgb(72,72,72)';
     rctx.fillRect(bay.x + 4, wy + 4, bay.w - 8, wh - 8);
   });
 

@@ -92,6 +92,8 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
       bevelSegments: 3,
     });
     pGeo.rotateX(-Math.PI / 2);
+    // Shift down by bevelThickness (0.35m) so top granite surface sits strictly at y = PODIUM_ELEVATION (5.20m) — zero z-fighting!
+    pGeo.translate(0, -0.35, 0);
 
     // Lush manicured central lawn mound (Photo 06!)
     const lawn = new THREE.Shape();
@@ -772,9 +774,9 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
                   : new THREE.Color('#ffffff')
               }
               emissiveIntensity={selectedFacilityId === 'metro-complex' ? 0.45 : 0.9 * lampFactor}
-              roughness={0.12}
-              metalness={0.65}
-              envMapIntensity={1.5}
+              roughness={0.24}
+              metalness={0.52}
+              envMapIntensity={0.95}
             />
           </mesh>
 
@@ -868,7 +870,13 @@ export const PlotACommunity: React.FC<PlotACommunityProps> = ({
             </mesh>
             <mesh position={[0, tier.h / 2 + 0.72, tier.d / 2 + 0.95]}>
               <boxGeometry args={[tier.w + 0.6, 0.9, 0.08]} />
-              <meshStandardMaterial color="#f5f8fc" wireframe />
+              <meshStandardMaterial
+                color="#eef3f8"
+                transparent
+                opacity={0.48}
+                depthWrite={false}
+                roughness={0.4}
+              />
             </mesh>
             {/* Recessed Classroom Window Bays */}
             <mesh position={[0, -0.1, tier.d / 2 + 0.06]}>

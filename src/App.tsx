@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   Camera,
@@ -14,6 +14,7 @@ import {
   Sun,
   Sunrise,
   Trees,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -31,6 +32,7 @@ import {
 import { UnitSelection } from './three/ResidentialTower';
 import { FloorPlanDiagram } from './components/FloorPlanDiagram';
 import { PilotisZoneDiagram } from './components/PilotisZoneDiagram';
+import { PhotoUploadModal } from './components/PhotoUploadModal';
 
 const REFERENCE_ARCHIVES = [
   {
@@ -178,6 +180,8 @@ export const App: React.FC = () => {
   const [showColorMap, setShowColorMap] = useState<boolean>(false);
   const [balconyMode, setBalconyMode] = useState<boolean>(false);
   const [showGallery, setShowGallery] = useState<boolean>(false);
+  const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
+  const [uploadedPhotoCount, setUploadedPhotoCount] = useState<number>(0);
   const [lightboxDoc, setLightboxDoc] = useState<{
     src: string;
     title: string;
@@ -203,6 +207,27 @@ export const App: React.FC = () => {
   });
 
   const solar = useMemo(() => computeShenzhenSun(solarHour, season), [solarHour, season]);
+
+  useEffect(() => {
+    fetch('/api/uploads')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.ok && typeof d.count === 'number') {
+          setUploadedPhotoCount(d.count);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleSelectSeason = (nextSeason: SeasonKey) => {
+    setSeason(nextSeason);
+    // If currently in dark night/late dusk (sun below horizon), jump to 14:30 afternoon sunlight
+    // so the user immediately sees the solstice/equinox sun angle, trajectory arc & building shadows!
+    const nextSolar = computeShenzhenSun(solarHour, nextSeason);
+    if (nextSolar.altitudeDeg < 2.0) {
+      setSolarHour(14.5);
+    }
+  };
 
   const selectedTower = useMemo(
     () => (unitSelection ? TOWER_UNITS.find((u) => u.id === unitSelection.unitId) || null : null),
@@ -367,6 +392,18 @@ export const App: React.FC = () => {
             <Images size={13.5} strokeWidth={1.8} />
             <span>资料与CAD图</span>
           </button>
+          <button
+            type="button"
+            className={`hud-pill hud-pill-upload ${showUploadModal ? 'hud-pill-active' : ''}`}
+            onClick={() => setShowUploadModal(true)}
+            title="上传小区或周边现场实景照片至后台图库，用于持续优化三维模型"
+          >
+            <Upload size={13.5} strokeWidth={1.9} />
+            <span>上传实景图</span>
+            {uploadedPhotoCount > 0 && (
+              <span className="upload-count-pill mono-num">{uploadedPhotoCount}</span>
+            )}
+          </button>
         </div>
       </header>
 
@@ -384,7 +421,7 @@ export const App: React.FC = () => {
               ).toFixed(1)}
               m
             </span>
-            ，拖拽画面可左右环视山海与楼距）
+            ，拖拽画面可 360° 原地环视山海，滚轮可光学变焦）
           </span>
           <button
             type="button"
@@ -781,23 +818,30 @@ export const App: React.FC = () => {
 
       {/* Bottom Solar Trajectory & Day/Night Lighting Control Dock */}
       <footer className="hud-bottom-bar" aria-label="真实日照与昼夜亮化控制">
-        <div className="season-tabs" role="group" aria-label="日照节气切换">
+        <div className="season-radio-group" role="radiogroup" aria-label="日照节气单选切换">
           {(
             [
-              { id: 'winter', label: '冬至测光' },
-              { id: 'equinox', label: '春秋分' },
-              { id: 'summer', label: '夏至日' },
-            ] as { id: SeasonKey; label: string }[]
-          ).map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={`mini-chip ${season === s.id ? 'mini-chip-active' : ''}`}
-              onClick={() => setSeason(s.id)}
-            >
-              {s.label}
-            </button>
-          ))}
+              { id: 'winter', label: '冬至测光', peak: '正午44°' },
+              { id: 'equinox', label: '春秋分', peak: '正午68°' },
+              { id: 'summer', label: '夏至日', peak: '正午89°' },
+            ] as { id: SeasonKey; label: string; peak: string }[]
+          ).map((s) => {
+            const isSelected = season === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                title={`${s.label}（深圳赤湾 ${s.peak}）`}
+                className={`season-radio-btn ${isSelected ? 'season-radio-btn-active' : ''}`}
+                onClick={() => handleSelectSeason(s.id)}
+              >
+                <span className="season-radio-dot" aria-hidden="true" />
+                <span>{s.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="time-scrubber">
@@ -818,8 +862,8 @@ export const App: React.FC = () => {
               : solar.nightFactor > 0.08
               ? `暮色渐暗过渡中（天光余晖 · 灯光 ${Math.round(solar.lampFactor * 100)}%）`
               : solar.goldenFactor > 0.45
-              ? `夕阳火烧云 · 高度角 ${solar.altitudeDeg}° / 方位 ${solar.azimuthDeg}°`
-              : `太阳高度角 ${solar.altitudeDeg}° · 方位 ${solar.azimuthDeg}°`}
+              ? `${season === 'winter' ? '冬至' : season === 'summer' ? '夏至' : '春秋分'}夕阳 · 高度 ${solar.altitudeDeg}° / 方位 ${solar.azimuthDeg}°`
+              : `${season === 'winter' ? '冬至测光' : season === 'summer' ? '夏至日照' : '春秋分日照'} · 高度 ${solar.altitudeDeg}° / 方位 ${solar.azimuthDeg}°`}
           </span>
         </div>
 
@@ -917,6 +961,21 @@ export const App: React.FC = () => {
           </section>
         </div>
       )}
+
+      {/* User Real-Scene Photo Upload & Backend Archive Modal */}
+      <PhotoUploadModal
+        open={showUploadModal}
+        defaultLocationHint={
+          selectedTower && unitSelection
+            ? `${selectedTower.name} ${unitSelection.floor}层 ${unitSelection.apartmentCode}户`
+            : selectedFacility
+            ? selectedFacility.name
+            : ''
+        }
+        onClose={() => setShowUploadModal(false)}
+        onOpenLightbox={(doc) => setLightboxDoc(doc)}
+        onCountChange={(c) => setUploadedPhotoCount(c)}
+      />
 
       {/* High-Res Blueprint / Photo Lightbox */}
       {lightboxDoc && (

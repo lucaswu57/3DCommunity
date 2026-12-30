@@ -30,66 +30,130 @@ interface CameraRigProps {
   unitSelection: UnitSelection | null;
 }
 
+const BALCONY_OFFSETS: Record<string, [number, number]> = {
+  '01': [-10.0, -13.35],
+  '02': [-16.25, -0.8],
+  '03': [-11.2, 12.48],
+  '04': [-4.5, 13.68],
+  '05': [4.5, 13.68],
+  '06': [11.2, 12.48],
+  '07': [16.25, -0.8],
+  '08': [10.0, -13.35],
+};
+
 const CameraRig: React.FC<CameraRigProps> = ({ cameraGoal, balconyMode, unitSelection }) => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
-  const { camera } = useThree();
+  const { camera, gl } = useThree();
   const desiredPos = useRef(new THREE.Vector3(...cameraGoal.position));
   const desiredTarget = useRef(new THREE.Vector3(...cameraGoal.target));
   const animating = useRef(false);
+  const prevBalconyRef = useRef(false);
 
+  // 1) Normal Preset Flight: ONLY runs when cameraGoal.key increments or when exiting balconyMode!
+  //    Selecting units or dragging/releasing NEVER triggers camera snap-back!
   useEffect(() => {
-    if (balconyMode && unitSelection) {
-      const tower = TOWER_UNITS.find((t) => t.id === unitSelection.unitId);
-      if (tower) {
-        const apt = tower.apartments[unitSelection.apartmentCode];
-        const floor = Math.max(2, unitSelection.floor);
-        const worldY =
-          PODIUM_ELEVATION + tower.pilotisHeight + (floor - 1.35) * tower.floorHeight;
+    if (balconyMode) return;
 
-        const cos = Math.cos(tower.rotationY);
-        const sin = Math.sin(tower.rotationY);
-        const lx = apt.localOffset[0] + apt.localViewNormal[0] * 5.6;
-        const lz = apt.localOffset[1] + apt.localViewNormal[1] * 5.6;
-        const wx = tower.position[0] + lx * cos + lz * sin;
-        const wz = tower.position[1] - lx * sin + lz * cos;
-
-        const vnx = apt.localViewNormal[0] * cos + apt.localViewNormal[1] * sin;
-        const vnz = -apt.localViewNormal[0] * sin + apt.localViewNormal[1] * cos;
-
-        desiredPos.current.set(wx, worldY, wz);
-        desiredTarget.current.set(wx + vnx * 140, worldY - 7, wz + vnz * 140);
-        animating.current = true;
-        return;
-      }
+    const persp = camera as THREE.PerspectiveCamera;
+    persp.near = 2.2;
+    persp.far = 4500;
+    if (prevBalconyRef.current) {
+      persp.fov = 43;
+      prevBalconyRef.current = false;
     }
+    persp.updateProjectionMatrix();
 
     desiredPos.current.set(...cameraGoal.position);
     desiredTarget.current.set(...cameraGoal.target);
     animating.current = true;
-  }, [cameraGoal, balconyMode, unitSelection]);
+  }, [cameraGoal.key, balconyMode, camera]);
+
+  // 2) Balcony First-Person 360° In-Place Panorama:
+  //    Locks pivot right at the viewer's standing point on the apartment balcony (0.2m neck radius)
+  //    so dragging rotates 360° in place without drifting away from the building!
+  useEffect(() => {
+    if (!balconyMode || !unitSelection) return;
+    const tower = TOWER_UNITS.find((t) => t.id === unitSelection.unitId);
+    if (!tower || !controlsRef.current) return;
+
+    prevBalconyRef.current = true;
+    animating.current = false;
+
+    const persp = camera as THREE.PerspectiveCamera;
+    persp.near = 0.25;
+    persp.far = 4500;
+    persp.fov = 50;
+    persp.updateProjectionMatrix();
+
+    const apt = tower.apartments[unitSelection.apartmentCode];
+    const floor = Math.max(2, unitSelection.floor);
+    // Exact human eye height (1.65m) standing on the selected floor's balcony deck
+    const worldY =
+      PODIUM_ELEVATION + tower.pilotisHeight + (floor - 2) * tower.floorHeight + 1.68;
+
+    const cos = Math.cos(tower.rotationY);
+    const sin = Math.sin(tower.rotationY);
+    const bOff = BALCONY_OFFSETS[unitSelection.apartmentCode] || apt.localOffset;
+    const lx = bOff[0] + apt.localViewNormal[0] * 0.65;
+    const lz = bOff[1] + apt.localViewNormal[1] * 0.65;
+    const wx = tower.position[0] + lx * cos + lz * sin;
+    const wz = tower.position[1] - lx * sin + lz * cos;
+
+    const vnx = apt.localViewNormal[0] * cos + apt.localViewNormal[1] * sin;
+    const vnz = -apt.localViewNormal[0] * sin + apt.localViewNormal[1] * cos;
+
+    // Anchor target at the standing spot on the balcony and place camera 0.2m behind along view vector
+    // so looking direction is (+vnx, -0.04, +vnz) and 360° drag spins cleanly in place!
+    const R = 0.2;
+    controlsRef.current.target.set(wx, worldY, wz);
+    camera.position.set(wx - vnx * R, worldY + 0.01, wz - vnz * R);
+    controlsRef.current.update();
+  }, [
+    balconyMode,
+    unitSelection?.unitId,
+    unitSelection?.floor,
+    unitSelection?.apartmentCode,
+    camera,
+  ]);
+
+  // Optical lens zoom (FOV 26°..72°) on mouse wheel while standing on the balcony
+  useEffect(() => {
+    if (!balconyMode) return;
+    const dom = gl.domElement;
+    const onWheel = (ev: WheelEvent) => {
+      ev.preventDefault();
+      const persp = camera as THREE.PerspectiveCamera;
+      persp.fov = THREE.MathUtils.clamp(persp.fov + ev.deltaY * 0.03, 26, 72);
+      persp.updateProjectionMatrix();
+    };
+    dom.addEventListener('wheel', onWheel, { passive: false });
+    return () => dom.removeEventListener('wheel', onWheel);
+  }, [balconyMode, camera, gl]);
 
   useFrame((_, delta) => {
     if (!controlsRef.current) return;
-    if (animating.current) {
-      const alpha = 1 - Math.exp(-delta * 4.5);
+    if (animating.current && !balconyMode) {
+      const alpha = 1 - Math.exp(-delta * 5.0);
       camera.position.lerp(desiredPos.current, alpha);
       controlsRef.current.target.lerp(desiredTarget.current, alpha);
       controlsRef.current.update();
 
       if (
-        camera.position.distanceTo(desiredPos.current) < 0.35 &&
-        controlsRef.current.target.distanceTo(desiredTarget.current) < 0.35
+        camera.position.distanceTo(desiredPos.current) < 0.3 &&
+        controlsRef.current.target.distanceTo(desiredTarget.current) < 0.3
       ) {
         animating.current = false;
       }
     }
 
-    // Real-time Terrain Collision Guard: prevent camera from EVER clipping inside Chiwan Mountain!
-    const terrainY = sampleChiwanMountainHeight(camera.position.x, camera.position.z);
-    const minSafeY = Math.max(2.5, terrainY + 5.5);
-    if (camera.position.y < minSafeY) {
-      camera.position.y = minSafeY;
-      controlsRef.current.update();
+    // Real-time Terrain Collision Guard (only in free-orbit mode so balcony height stays exact)
+    if (!balconyMode) {
+      const terrainY = sampleChiwanMountainHeight(camera.position.x, camera.position.z);
+      const minSafeY = Math.max(2.5, terrainY + 5.5);
+      if (camera.position.y < minSafeY) {
+        camera.position.y = minSafeY;
+        controlsRef.current.update();
+      }
     }
   });
 
@@ -98,10 +162,16 @@ const CameraRig: React.FC<CameraRigProps> = ({ cameraGoal, balconyMode, unitSele
       ref={controlsRef}
       makeDefault
       enableDamping
-      dampingFactor={0.07}
-      minDistance={balconyMode ? 2 : 16}
-      maxDistance={balconyMode ? 220 : 680}
-      maxPolarAngle={balconyMode ? Math.PI * 0.62 : Math.PI * 0.488}
+      dampingFactor={0.075}
+      enablePan={!balconyMode}
+      enableZoom={!balconyMode}
+      rotateSpeed={balconyMode ? -0.45 : 0.82}
+      minDistance={balconyMode ? 0.2 : 14}
+      maxDistance={balconyMode ? 0.2 : 850}
+      minAzimuthAngle={-Infinity}
+      maxAzimuthAngle={Infinity}
+      minPolarAngle={balconyMode ? Math.PI * 0.16 : 0.04}
+      maxPolarAngle={balconyMode ? Math.PI * 0.84 : Math.PI * 0.494}
       onStart={() => {
         animating.current = false;
       }}
@@ -224,11 +294,38 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
   // Bucketed quantized step for expensive PMREM cubemap regeneration so dragging slider stays 60fps smooth!
   const envPhaseKey = Math.round(solar.goldenFactor * 5) * 10 + Math.round(solar.nightFactor * 5);
 
+  // Global drag-vs-click guard: prevent releasing mouse after a 3D orbit/pan drag from firing object selection!
+  const pointerDownPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const wasDraggedRef = useRef<boolean>(false);
+
+  const safeSelectUnit = (sel: UnitSelection) => {
+    if (wasDraggedRef.current) return;
+    onSelectUnit(sel);
+  };
+
+  const safeSelectFacility = (id: string) => {
+    if (wasDraggedRef.current) return;
+    onSelectFacility(id);
+  };
+
   return (
     <Canvas
-      shadows="soft"
+      shadows
       dpr={[1, 2]}
-      camera={{ position: [-108, 174, 260], fov: 43, near: 0.8, far: 6500 }}
+      camera={{ position: [-108, 174, 260], fov: 43, near: 2.2, far: 4500 }}
+      onPointerDown={(e) => {
+        pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+        wasDraggedRef.current = false;
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons !== 0) {
+          const dx = e.clientX - pointerDownPosRef.current.x;
+          const dy = e.clientY - pointerDownPosRef.current.y;
+          if (dx * dx + dy * dy > 25) {
+            wasDraggedRef.current = true;
+          }
+        }
+      }}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',
@@ -284,8 +381,8 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         shadow-camera-right={480}
         shadow-camera-top={480}
         shadow-camera-bottom={-480}
-        shadow-bias={-0.00035}
-        shadow-normalBias={0.05}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.16}
       />
 
       <directionalLight
@@ -322,7 +419,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         lampFactor={solar.lampFactor}
         showLabels={showLabels && !balconyMode}
         selectedFacilityId={selectedFacilityId}
-        onSelectFacility={onSelectFacility}
+        onSelectFacility={safeSelectFacility}
         facilities={COMMUNITY_FACILITIES}
       />
 
@@ -335,8 +432,8 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         showColorMap={showColorMap}
         unitSelection={unitSelection}
         selectedFacilityId={selectedFacilityId}
-        onSelectUnit={onSelectUnit}
-        onSelectFacility={onSelectFacility}
+        onSelectUnit={safeSelectUnit}
+        onSelectFacility={safeSelectFacility}
       />
 
       <CameraRig

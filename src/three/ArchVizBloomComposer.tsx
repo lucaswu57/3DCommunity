@@ -63,18 +63,22 @@ export const ArchVizBloomComposer: React.FC<ArchVizBloomComposerProps> = ({
     bloom.resolution.set(w, h);
   }, [size.width, size.height]);
 
-  // Smoothly interpolate bloom parameters across day -> golden sunset -> night!
+  // Disable half-res bloom during crisp daylight so 4x MSAA stays 100% shimmer/noise-free on rotation;
+  // smoothly ramp bloom in across golden sunset -> twilight -> night!
   useEffect(() => {
     const bloom = bloomRef.current;
     if (!bloom) return;
-    const threshDay = THREE.MathUtils.lerp(1.18, 1.06, goldenFactor);
-    bloom.threshold = THREE.MathUtils.lerp(threshDay, 0.92, nightFactor);
+    const strDay = THREE.MathUtils.lerp(0.0, 0.16, goldenFactor);
+    const strength = THREE.MathUtils.lerp(strDay, 0.28, nightFactor);
 
-    const strDay = THREE.MathUtils.lerp(0.1, 0.17, goldenFactor);
-    bloom.strength = THREE.MathUtils.lerp(strDay, 0.32, nightFactor);
+    bloom.enabled = strength > 0.008;
+    bloom.strength = strength;
 
-    const radDay = THREE.MathUtils.lerp(0.28, 0.33, goldenFactor);
-    bloom.radius = THREE.MathUtils.lerp(radDay, 0.38, nightFactor);
+    const threshDay = THREE.MathUtils.lerp(1.35, 1.08, goldenFactor);
+    bloom.threshold = THREE.MathUtils.lerp(threshDay, 0.94, nightFactor);
+
+    const radDay = THREE.MathUtils.lerp(0.24, 0.32, goldenFactor);
+    bloom.radius = THREE.MathUtils.lerp(radDay, 0.36, nightFactor);
   }, [goldenFactor, nightFactor, size.width]);
 
   useFrame(() => {
