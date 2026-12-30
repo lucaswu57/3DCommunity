@@ -10,6 +10,7 @@ import {
   LayoutGrid,
   MapPin,
   Moon,
+  QrCode,
   RotateCcw,
   Sun,
   Sunrise,
@@ -186,6 +187,7 @@ export const App: React.FC = () => {
   const [balconyMode, setBalconyMode] = useState<boolean>(false);
   const [showGallery, setShowGallery] = useState<boolean>(false);
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
+  const [showWechatQr, setShowWechatQr] = useState<boolean>(false);
   const [uploadedPhotoCount, setUploadedPhotoCount] = useState<number>(0);
   const [lightboxDoc, setLightboxDoc] = useState<{
     src: string;
@@ -879,6 +881,27 @@ export const App: React.FC = () => {
         </div>
       )}
 
+      {/* Bottom-Left 3D Stage Floating WeChat Official Account Rounded QR Prompt */}
+      <button
+        type="button"
+        className="wechat-oa-float-card"
+        onClick={() => setShowWechatQr(true)}
+        aria-label="点击放大公众号二维码扫码关注"
+      >
+        <img
+          src="/references/shentie-xifu-plot-a/wechat-official-account-qr.jpg"
+          alt="社区公众号二维码缩略图"
+          className="wechat-oa-thumb"
+        />
+        <span className="wechat-oa-copy">
+          <span className="wechat-oa-title">
+            <QrCode size={13} strokeWidth={1.9} />
+            <span>扫码关注公众号</span>
+          </span>
+          <span className="wechat-oa-sub">点击放大 · 获取实景进展</span>
+        </span>
+      </button>
+
       {/* Bottom Solar Trajectory & Day/Night Lighting Control Dock */}
       <footer className="hud-bottom-bar" aria-label="真实日照与昼夜亮化控制">
         <div className="season-radio-group" role="radiogroup" aria-label="日照节气单选切换">
@@ -1070,6 +1093,44 @@ export const App: React.FC = () => {
         onOpenLightbox={(doc) => setLightboxDoc(doc)}
         onCountChange={(c) => setUploadedPhotoCount(c)}
       />
+
+      {/* WeChat Official Account Enlarged QR Scan Modal */}
+      {showWechatQr && (
+        <div className="gallery-backdrop" onClick={() => setShowWechatQr(false)}>
+          <section
+            className="wechat-qr-modal"
+            aria-label="微信扫码关注公众号"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="wechat-qr-header">
+              <div className="wechat-qr-title-wrap">
+                <QrCode size={17} strokeWidth={1.9} />
+                <h2 className="inspector-title">关注社区公众号</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-close-btn"
+                aria-label="关闭公众号二维码弹窗"
+                onClick={() => setShowWechatQr(false)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="wechat-qr-frame">
+              <img
+                src="/references/shentie-xifu-plot-a/wechat-official-account-qr.jpg"
+                alt="深铁熙府及片区公众号二维码"
+                className="wechat-qr-large-img"
+              />
+            </div>
+
+            <p className="wechat-qr-desc">
+              使用微信扫一扫（手机端可长按识别二维码），持续获取深铁熙府实景进度、周边配套动态与三维模型更新
+            </p>
+          </section>
+        </div>
+      )}
 
       {/* High-Res Blueprint / Photo Lightbox */}
       {lightboxDoc && (
