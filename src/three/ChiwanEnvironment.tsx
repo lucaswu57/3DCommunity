@@ -13,8 +13,10 @@ import {
 } from './proceduralTextures';
 import { FacilityPOI } from '../data/communityData';
 import { ChiwanSportsPark } from './ChiwanSportsPark';
+import { LivingOceanWater } from './LivingOceanWater';
 
 interface ChiwanEnvironmentProps {
+  sunPos: [number, number, number];
   isNight: boolean;
   isGoldenHour: boolean;
   showLabels: boolean;
@@ -68,13 +70,13 @@ function sampleMountainHeight(x: number, z: number): number {
 }
 
 export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
+  sunPos,
   isNight,
   isGoldenHour,
   showLabels,
   selectedFacilityId,
   onSelectFacility,
 }) => {
-  const seaMatRef = useRef<THREE.MeshPhysicalMaterial>(null);
   const trainRef = useRef<THREE.Group>(null);
   const carsEastRef = useRef<THREE.Group>(null);
   const carsWestRef = useRef<THREE.Group>(null);
@@ -549,21 +551,12 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           </group>
         ))}
 
-        {/* Shimmering Lingdingyang / Shenzhen Bay Sea Surface (Golden-Rose at Sunset, Deep Cobalt at Night!) */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 1180]}>
-          <planeGeometry args={[3400, 1900]} />
-          <meshPhysicalMaterial
-            ref={seaMatRef}
-            normalMap={seaNormalTex}
-            normalScale={new THREE.Vector2(0.38, 0.38)}
-            color={isNight ? '#081a2e' : isGoldenHour ? '#5c4d52' : '#185c7d'}
-            roughness={isGoldenHour ? 0.14 : 0.1}
-            metalness={0.34}
-            clearcoat={1}
-            clearcoatRoughness={0.09}
-            envMapIntensity={isGoldenHour ? 2.1 : 1.55}
-          />
-        </mesh>
+        {/* Real-Time GLSL Living Blue Ocean Shader (Shallow Coastal Turquoise -> Deep Sapphire Blue + Animated Wave Glints & Shoreline Foam!) */}
+        <LivingOceanWater
+          sunPos={sunPos}
+          isNight={isNight}
+          isGoldenHour={isGoldenHour}
+        />
 
         {/* Offshore Oyster Raft Grids (`海上蚝排矩阵`, Photos 01, 02, 12, 13!) */}
         {oysterRafts.map(([ox, oy, oz], oi) => (
@@ -683,6 +676,12 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         <mesh rotation={[-Math.PI / 2, 0, -1.42]} position={[506, 0.11, -18]} receiveShadow>
           <planeGeometry args={[196, 15]} />
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} />
+        </mesh>
+
+        {/* 兴海大道 (Xinghai Avenue — Eastern arterial corridor linking Chiwan to Prince Bay / Qianhai, Aerial & Map!) */}
+        <mesh rotation={[-Math.PI / 2, 0, -1.08]} position={[645, 0.14, 95]} receiveShadow>
+          <planeGeometry args={[760, 26]} />
+          <meshStandardMaterial map={roadTexMain} roughness={0.8} />
         </mesh>
 
         {Array.from({ length: 28 }).map((_, idx) => {
@@ -984,19 +983,25 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
             </group>
           </group>
 
-          {/* Ceremonial Red-Brick & Silver-Frame Main School Gate ("深圳市蛇口育才教育集团 · 育才求真学校", Photo 12!) */}
-          <group position={[-12, 3.6, 65]} rotation={[0, 0.05, 0]}>
-            <mesh castShadow receiveShadow>
+          {/* Ceremonial Red-Brick & Silver-Frame Main School Gate on EAST Side facing Guihang Rd & D-Plot Residential Towers! ("育才求真学校的正大门是在东边，正对着商品房") */}
+          <group position={[44, 0, 18]} rotation={[0, Math.PI / 2, 0]}>
+            {/* East Entrance Granite & Red-Brick Drop-Off Forecourt Plaza fronting Guihang Rd */}
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.28, 6.5]} receiveShadow>
+              <planeGeometry args={[34, 13]} />
+              <meshStandardMaterial color={isNight ? '#4c4642' : '#d8cfc6'} roughness={0.62} />
+            </mesh>
+            {/* Main Red-Brick & Silver-Frame Gate Wall ("深圳市蛇口育才教育集团 · 育才求真学校", Photo 12!) */}
+            <mesh position={[0, 3.6, 0]} castShadow receiveShadow>
               <boxGeometry args={[24, 7.2, 3.2]} />
               <meshStandardMaterial color={isNight ? '#632d24' : '#bd523f'} roughness={0.65} />
             </mesh>
-            <mesh position={[0, 0, 1.63]}>
+            <mesh position={[0, 3.6, 1.64]}>
               <planeGeometry args={[23.8, 7.1]} />
-              <meshStandardMaterial map={yucaiGateTex} roughness={0.55} />
+              <meshStandardMaterial map={yucaiGateTex} roughness={0.52} />
             </mesh>
-            {/* Multi-Clustered Organic Rooftop Greenery behind School Gate Sign (Photo 12 top!) */}
+            {/* Multi-Clustered Organic Rooftop Greenery above East School Gate */}
             {[-6.5, -2.2, 2.2, 6.5].map((tx, ti) => (
-              <group key={ti} position={[tx, 4.3, -0.6]}>
+              <group key={ti} position={[tx, 7.9, -0.6]}>
                 <mesh scale={[1.3, 0.75, 1.1]} castShadow>
                   <icosahedronGeometry args={[1.45, 1]} />
                   <meshStandardMaterial color={isNight ? '#214d2c' : '#4fa346'} roughness={0.84} />
@@ -1186,6 +1191,15 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           </Html>
           <Html position={[330, 3, 32]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">归航路</div>
+          </Html>
+          <Html position={[318, 12, 32]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">育才求真学校 · 东正门 (归航路)</div>
+          </Html>
+          <Html position={[635, 5, 105]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">兴海大道 (通往太子湾)</div>
+          </Html>
+          <Html position={[1040, 145, 130]} center zIndexRange={[8, 0]}>
+            <div className="scene-context-chip">远眺蛇口太子湾 & 邮轮母港</div>
           </Html>
           <Html position={[506, 4, 24]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">福佑路</div>

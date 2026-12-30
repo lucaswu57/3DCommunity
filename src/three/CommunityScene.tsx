@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Sky, Stars } from '@react-three/drei';
+import { OrbitControls, Stars } from '@react-three/drei';
 import { ArchVizEnvironmentMap } from './ArchVizEnvironmentMap';
 import { ArchVizBloomComposer } from './ArchVizBloomComposer';
 import { SkySunAndClouds } from './SkySunAndClouds';
@@ -167,8 +167,8 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
 }) => {
   const solar = useMemo(() => computeShenzhenSun(solarHour, season), [solarHour, season]);
 
-  const bgHex = solar.isNight ? '#0a192e' : solar.isGoldenHour ? '#df7f4e' : '#cbe0f5';
-  const fogHex = solar.isNight ? '#0d1e36' : solar.isGoldenHour ? '#e8986b' : '#d5e6f5';
+  const bgHex = solar.isNight ? '#061428' : solar.isGoldenHour ? '#cf6348' : '#7ab4e6';
+  const fogHex = solar.isNight ? '#0b1b33' : solar.isGoldenHour ? '#d97a62' : '#bddaf2';
 
   return (
     <Canvas
@@ -183,7 +183,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
       }}
     >
       <color attach="background" args={[bgHex]} />
-      <fog attach="fog" args={[fogHex, 850, 2900]} />
+      <fog attach="fog" args={[fogHex, 920, 2650]} />
 
       {/* Offline GPU HDR Environment Cubemap for PBR Glass, Metal & Water Reflections */}
       <ArchVizEnvironmentMap
@@ -192,19 +192,10 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         sunPos={solar.sunPos}
       />
 
-      {!solar.isNight ? (
-        <Sky
-          distance={4500}
-          sunPosition={solar.sunPos}
-          turbidity={solar.isGoldenHour ? 7.6 : 2.1}
-          rayleigh={solar.isGoldenHour ? 2.5 : 1.55}
-          mieCoefficient={0.0038}
-          mieDirectionalG={0.85}
-        />
-      ) : (
+      {solar.isNight && (
         <>
           <Stars radius={900} depth={160} count={1600} factor={3.2} saturation={0.18} fade />
-          {/* Glowing Moon in the Cobalt Night Sky (Photo 03!) */}
+          {/* Glowing Moon in the Cobalt Night Sky */}
           <mesh position={[-190, 290, -340]}>
             <sphereGeometry args={[10.5, 24, 24]} />
             <meshBasicMaterial color={new THREE.Color('#fff6e0').multiplyScalar(2.2)} />
@@ -212,7 +203,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         </>
       )}
 
-      {/* Visible 3D Sun Disc, Full-Day Solar Trajectory Arc & Soft Layered Drifting Sky Clouds */}
+      {/* Full-Sky Volumetric Cumulus / Fiery Sunset ("火烧云") Dome, 360° Blurred Distant Horizon & 3D Sun Disc */}
       <SkySunAndClouds
         solar={solar}
         solarHour={solarHour}
@@ -261,6 +252,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
       )}
 
       <ChiwanEnvironment
+        sunPos={solar.sunPos}
         isNight={solar.isNight}
         isGoldenHour={solar.isGoldenHour}
         showLabels={showLabels && !balconyMode}
