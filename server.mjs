@@ -18,6 +18,7 @@ const refDir = path.join(__dirname, 'references');
 const uploadBaseDir = path.join(__dirname, 'data', 'user-uploads');
 const uploadFilesDir = path.join(uploadBaseDir, 'files');
 const manifestPath = path.join(uploadBaseDir, 'submissions.json');
+const visitorStatsPath = path.join(uploadBaseDir, 'visitor-stats.json');
 
 fs.mkdirSync(uploadFilesDir, { recursive: true });
 
@@ -161,6 +162,75 @@ async function saveSubmissions(list) {
   await gcsUploadObject('submissions.json', Buffer.from(payload, 'utf8'), 'application/json');
 }
 
+// ============================================================================
+// Persistent Unique Visitor Analytics (今日访问人数 & 历史访问总人数, UTC+8)
+// ============================================================================
+
+function getShanghaiDateKey() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+let visitorStatsCache = null;
+let visitorGcsFlushTimer = null;
+
+function normalizeVisitorStats(raw) {
+  return {
+    totalVisitors: Math.max(0, Number(raw?.totalVisitors) || 0),
+    allVisitorHashes: Array.isArray(raw?.allVisitorHashes) ? raw.allVisitorHashes : [],
+    dailyCounts: raw?.dailyCounts && typeof raw.dailyCounts === 'object' ? raw.dailyCounts : {},
+    dailyHashes: raw?.dailyHashes && typeof raw.dailyHashes === 'object' ? raw.dailyHashes : {},
+  };
+}
+
+async function loadVisitorStats() {
+  if (visitorStatsCache !== null) return visitorStatsCache;
+
+  try {
+    if (fs.existsSync(visitorStatsPath)) {
+      const raw = await fsp.readFile(visitorStatsPath, 'utf8');
+      visitorStatsCache = normalizeVisitorStats(JSON.parse(raw));
+      return visitorStatsCache;
+    }
+  } catch {
+    // fallback to GCS check
+  }
+
+  const remote = await gcsDownloadObject('visitor-stats.json');
+  if (remote) {
+    try {
+      visitorStatsCache = normalizeVisitorStats(JSON.parse(remote.buffer.toString('utf8')));
+      await fsp
+        .writeFile(visitorStatsPath, JSON.stringify(visitorStatsCache, null, 2), 'utf8')
+        .catch(() => {});
+      return visitorStatsCache;
+    } catch {
+      // ignore malformed remote json
+    }
+  }
+
+  visitorStatsCache = normalizeVisitorStats({});
+  return visitorStatsCache;
+}
+
+async function persistVisitorStats(stats) {
+  visitorStatsCache = stats;
+  const payload = JSON.stringify(stats, null, 2);
+  await fsp.writeFile(visitorStatsPath, payload, 'utf8').catch(() => {});
+
+  if (visitorGcsFlushTimer) clearTimeout(visitorGcsFlushTimer);
+  visitorGcsFlushTimer = setTimeout(() => {
+    visitorGcsFlushTimer = null;
+    gcsUploadObject('visitor-stats.json', Buffer.from(payload, 'utf8'), 'application/json').catch(
+      () => {}
+    );
+  }, 1200);
+}
+
 const MIME_BY_EXT = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -193,6 +263,89 @@ app.use(express.json({ limit: '2mb' }));
 
 app.get('/healthz', (_req, res) => {
   res.status(200).json({ ok: true, community: '深铁熙府A地块', timestamp: new Date().toISOString() });
+});
+
+// Read-only visitor statistics (今日访问人数 & 历史访问总人数)
+app.get('/api/visitors', async (_req, res) => {
+  try {
+    const stats = await loadVisitorStats();
+    const today = getShanghaiDateKey();
+    const todayList = Array.isArray(stats.dailyHashes[today]) ? stats.dailyHashes[today] : [];
+    const todayVisitors = Math.max(Number(stats.dailyCounts[today]) || 0, todayList.length);
+    res.json({
+      ok: true,
+      date: today,
+      todayVisitors,
+      totalVisitors: Math.max(stats.totalVisitors, todayVisitors),
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || '读取访客统计失败' });
+  }
+});
+
+// Record unique visitor hit (deduplicated per day & across history)
+app.post('/api/visitors/hit', async (req, res) => {
+  try {
+    const stats = await loadVisitorStats();
+    const today = getShanghaiDateKey();
+
+    const clientId = String(req.body?.visitorId || '').trim().slice(0, 64);
+    const forwardedIp = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '')
+      .split(',')[0]
+      .trim();
+    const ua = String(req.headers['user-agent'] || '').slice(0, 160);
+    const rawIdentity = clientId ? `cid:${clientId}` : `net:${forwardedIp}|${ua}`;
+    const vHash = crypto.createHash('sha256').update(rawIdentity).digest('hex').slice(0, 16);
+
+    let changed = false;
+
+    if (!stats.allVisitorHashes.includes(vHash)) {
+      stats.allVisitorHashes.push(vHash);
+      if (stats.allVisitorHashes.length > 50_000) {
+        stats.allVisitorHashes = stats.allVisitorHashes.slice(-50_000);
+      }
+      stats.totalVisitors += 1;
+      changed = true;
+    }
+
+    if (!Array.isArray(stats.dailyHashes[today])) {
+      stats.dailyHashes[today] = [];
+    }
+    if (!stats.dailyHashes[today].includes(vHash)) {
+      stats.dailyHashes[today].push(vHash);
+      stats.dailyCounts[today] = stats.dailyHashes[today].length;
+      changed = true;
+    } else {
+      stats.dailyCounts[today] = Math.max(
+        Number(stats.dailyCounts[today]) || 0,
+        stats.dailyHashes[today].length
+      );
+    }
+
+    // Prune daily hash arrays older than 7 days while preserving dailyCounts
+    const recentKeys = Object.keys(stats.dailyHashes).sort();
+    while (recentKeys.length > 7) {
+      const oldKey = recentKeys.shift();
+      if (oldKey && oldKey !== today) {
+        delete stats.dailyHashes[oldKey];
+      }
+    }
+
+    stats.totalVisitors = Math.max(stats.totalVisitors, stats.dailyCounts[today] || 0);
+
+    if (changed) {
+      await persistVisitorStats(stats);
+    }
+
+    res.json({
+      ok: true,
+      date: today,
+      todayVisitors: stats.dailyCounts[today] || 1,
+      totalVisitors: stats.totalVisitors || 1,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err?.message || '更新访客统计失败' });
+  }
 });
 
 // List all user-contributed real-scene photos (used by both frontend gallery & owner backend audit)
@@ -381,8 +534,9 @@ app.get('*', (_req, res) => {
   res.sendFile(path.join(distDir, 'index.html'));
 });
 
-// Pre-warm submissions manifest on startup
+// Pre-warm submissions & visitor statistics on startup
 loadSubmissions().catch(() => {});
+loadVisitorStats().catch(() => {});
 
 app.listen(port, '0.0.0.0', () => {
   console.log(`[shentie-xifu-3d] Listening on http://0.0.0.0:${port}`);

@@ -16,6 +16,7 @@ import {
   Sunrise,
   Trees,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -189,6 +190,10 @@ export const App: React.FC = () => {
   const [showUploadModal, setShowUploadModal] = useState<boolean>(false);
   const [showWechatQr, setShowWechatQr] = useState<boolean>(false);
   const [uploadedPhotoCount, setUploadedPhotoCount] = useState<number>(0);
+  const [visitorStats, setVisitorStats] = useState<{
+    todayVisitors: number;
+    totalVisitors: number;
+  } | null>(null);
   const [lightboxDoc, setLightboxDoc] = useState<{
     src: string;
     title: string;
@@ -221,6 +226,34 @@ export const App: React.FC = () => {
       .then((d) => {
         if (d?.ok && typeof d.count === 'number') {
           setUploadedPhotoCount(d.count);
+        }
+      })
+      .catch(() => {});
+
+    let visitorId = '';
+    try {
+      const storageKey = 'xifu_3d_visitor_uid';
+      visitorId = window.localStorage.getItem(storageKey) || '';
+      if (!visitorId) {
+        visitorId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        window.localStorage.setItem(storageKey, visitorId);
+      }
+    } catch {
+      // Fallback to server-side IP + User-Agent hash when storage is restricted
+    }
+
+    fetch('/api/visitors/hit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visitorId }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.ok && typeof d.todayVisitors === 'number' && typeof d.totalVisitors === 'number') {
+          setVisitorStats({
+            todayVisitors: d.todayVisitors,
+            totalVisitors: d.totalVisitors,
+          });
         }
       })
       .catch(() => {});
@@ -336,11 +369,31 @@ export const App: React.FC = () => {
           <div className="brand-icon">
             <Building2 size={18} strokeWidth={1.8} />
           </div>
-          <div>
+          <div className="brand-text-col">
             <h1 className="brand-title">深铁熙府 A 地块 · 山海 TOD 数字孪生</h1>
-            <p className="brand-meta">
-              南山赤湾 · 1栋1–8单元（32–35F / 首层架空泛会所）· 总配售 <span className="mono-num">2080</span> 套
-            </p>
+            <div className="brand-subrow">
+              <span className="brand-meta">
+                南山赤湾 · 1栋1–8单元 · 总配售 <span className="mono-num">2080</span> 套
+              </span>
+              <span className="visitor-stats-inline" aria-label="网站访问人数统计">
+                <Users size={11.5} strokeWidth={1.9} />
+                <span>
+                  今日访问{' '}
+                  <strong className="mono-num">
+                    {visitorStats ? visitorStats.todayVisitors.toLocaleString() : '--'}
+                  </strong>{' '}
+                  人
+                </span>
+                <span className="visitor-dot" aria-hidden="true">·</span>
+                <span>
+                  历史总人数{' '}
+                  <strong className="mono-num">
+                    {visitorStats ? visitorStats.totalVisitors.toLocaleString() : '--'}
+                  </strong>{' '}
+                  人
+                </span>
+              </span>
+            </div>
           </div>
         </div>
 
