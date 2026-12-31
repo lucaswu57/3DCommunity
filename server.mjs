@@ -221,14 +221,10 @@ async function persistVisitorStats(stats) {
   visitorStatsCache = stats;
   const payload = JSON.stringify(stats, null, 2);
   await fsp.writeFile(visitorStatsPath, payload, 'utf8').catch(() => {});
-
-  if (visitorGcsFlushTimer) clearTimeout(visitorGcsFlushTimer);
-  visitorGcsFlushTimer = setTimeout(() => {
-    visitorGcsFlushTimer = null;
-    gcsUploadObject('visitor-stats.json', Buffer.from(payload, 'utf8'), 'application/json').catch(
-      () => {}
-    );
-  }, 1200);
+  // Await GCS write directly inside the HTTP request lifecycle so Cloud Run CPU throttling never freezes a delayed timer!
+  await gcsUploadObject('visitor-stats.json', Buffer.from(payload, 'utf8'), 'application/json').catch(
+    () => {}
+  );
 }
 
 const MIME_BY_EXT = {
