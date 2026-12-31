@@ -36,7 +36,6 @@ import { FloorPlanDiagram } from './components/FloorPlanDiagram';
 import { PilotisZoneDiagram } from './components/PilotisZoneDiagram';
 import { PhotoUploadModal } from './components/PhotoUploadModal';
 import { AmbientMusicControl } from './components/AmbientMusicControl';
-import { SpatialAudioHint } from './audio/mountainSeaAudioEngine';
 
 const REFERENCE_ARCHIVES = [
   {
@@ -196,11 +195,7 @@ export const App: React.FC = () => {
     todayVisitors: number;
     totalVisitors: number;
   } | null>(null);
-  const [spatialAudioHint, setSpatialAudioHint] = useState<SpatialAudioHint>({
-    seaPresence: 0.65,
-    mountainPresence: 0.35,
-    breezeAltitude: 0.45,
-  });
+  const [activeSoundZone, setActiveSoundZone] = useState<string>('高空全盘微风');
   const [lightboxDoc, setLightboxDoc] = useState<{
     src: string;
     title: string;
@@ -237,22 +232,24 @@ export const App: React.FC = () => {
       })
       .catch(() => {});
 
-    let visitorId = '';
+    // Count each newly opened browser session/tab (+1 on close & reopen, stable across in-tab reloads via sessionStorage)
+    let sessionVisitorId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
     try {
-      const storageKey = 'xifu_3d_visitor_uid';
-      visitorId = window.localStorage.getItem(storageKey) || '';
-      if (!visitorId) {
-        visitorId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-        window.localStorage.setItem(storageKey, visitorId);
+      const sessionKey = 'xifu_3d_session_uid';
+      const existing = window.sessionStorage.getItem(sessionKey);
+      if (existing) {
+        sessionVisitorId = existing;
+      } else {
+        window.sessionStorage.setItem(sessionKey, sessionVisitorId);
       }
     } catch {
-      // Fallback to server-side IP + User-Agent hash when storage is restricted
+      // When sessionStorage is unavailable, each fresh page load uses its generated sessionVisitorId
     }
 
     fetch('/api/visitors/hit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ visitorId }),
+      body: JSON.stringify({ visitorId: sessionVisitorId }),
     })
       .then((r) => r.json())
       .then((d) => {
@@ -367,7 +364,7 @@ export const App: React.FC = () => {
           cameraGoal={cameraGoal}
           onSelectUnit={(sel) => handleSelectUnit(sel, false)}
           onSelectFacility={handleSelectFacility}
-          onSpatialAudioChange={setSpatialAudioHint}
+          onSoundZoneChange={setActiveSoundZone}
         />
       </main>
 
@@ -963,8 +960,8 @@ export const App: React.FC = () => {
         </span>
       </button>
 
-      {/* Bottom-Left 3D Stage Floating Mountain-Sea Ambient Music & Sea Breeze Soundscape Studio */}
-      <AmbientMusicControl spatialHint={spatialAudioHint} />
+      {/* Bottom-Left 3D Stage Floating Mountain-Sea Ambient Music & 3D Proximity Soundscape Studio */}
+      <AmbientMusicControl activeZoneLabel={activeSoundZone} />
 
       {/* Bottom Solar Trajectory & Day/Night Lighting Control Dock */}
       <footer className="hud-bottom-bar" aria-label="真实日照与昼夜亮化控制">

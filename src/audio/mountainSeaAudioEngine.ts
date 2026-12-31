@@ -12,13 +12,13 @@ export const MUSIC_STYLES: MusicStyleMeta[] = [
     id: 'coastal-piano',
     name: '暖阳海岸轻钢琴',
     shortTag: '海风海浪 · 现代轻钢琴',
-    description: '温柔毡槌钢琴分解和弦伴随阵阵海风与潮汐涌浪，契合晴空看房与园林漫步',
+    description: '温柔毡槌钢琴分解和弦伴随3D远近空间海风与潮汐声景，契合晴空看房与漫步',
   },
   {
     id: 'waves-only',
-    name: '纯享赤湾海风海浪',
-    shortTag: '纯自然白噪音 · 偶发海鸥',
-    description: '纯粹伶仃洋潮汐拍岸、海风轻拂与远海偶发海鸥鸣叫，无乐器旋律干扰',
+    name: '纯享赤湾实景原声',
+    shortTag: '纯3D环境音 · 无背景乐',
+    description: '关闭器乐旋律，纯粹聆听随镜头远近变化的海岸浪涌、海鸥、山林鸟鸣与城市实景',
   },
   {
     id: 'sunset-lounge',
@@ -34,45 +34,99 @@ export const MUSIC_STYLES: MusicStyleMeta[] = [
   },
 ];
 
-export interface SpatialAudioHint {
-  /** 0..1: higher when standing on high balcony or facing/approaching southern sea */
-  seaPresence: number;
-  /** 0..1: higher when camera is near Chiwan Mountain / Sports Park / low garden */
-  mountainPresence: number;
-  /** 0..1: higher on high floors / balcony first-person mode (enhances airy sea breeze) */
-  breezeAltitude: number;
+export interface SpatialProximityFrame {
+  /** 0..1: Distance-attenuated coastline & ocean surf level (0.08 far high -> 1.0 close shore) */
+  seaWaveProximity: number;
+  /** -1..+1: Stereo pan toward the sea relative to camera orientation */
+  seaPan: number;
+  /** 0..1: >0 ONLY when a 3D seagull is inside the camera view frustum & within range */
+  visibleGullProximity: number;
+  /** -1..+1: Screen-space horizontal stereo pan of the closest visible seagull */
+  gullPan: number;
+  /** 0..1: Proximity to Chiwan Mountain forest / soaring birds / low garden canopy */
+  forestBirdProximity: number;
+  /** -1..+1: Stereo pan toward nearest mountain/forest bird */
+  birdPan: number;
+  /** 0..1: Airy wind level (gentle in courtyard, stronger on high balcony / summit / coast) */
+  breezeLevel: number;
+  /** 0..1: Low-altitude (<45m) proximity (<85m) to moving cars, insulated inside Plot A courtyard/balcony */
+  carProximity: number;
+  /** -1..+1: Stereo pan of the nearest moving car */
+  carPan: number;
+  /** ID of closest moving vehicle (used to trigger Doppler pass-by whoosh on close switch) */
+  closestCarId: string;
+  /** 0..1: Proximity to 左炮台东站 6-car Line 12 train */
+  metroProximity: number;
+  /** 0..1: Current Line 12 train motion/acceleration envelope */
+  metroSpeedFactor: number;
+  /** -1..+1: Stereo pan of the Line 12 train */
+  metroPan: number;
+  /** 0..1: Proximity to Chiwan container harbor piers */
+  portProximity: number;
+  /** Human-readable active soundfield badge shown in HUD */
+  zoneLabel: string;
 }
+
+export const DEFAULT_PROXIMITY_FRAME: SpatialProximityFrame = {
+  seaWaveProximity: 0.18,
+  seaPan: 0,
+  visibleGullProximity: 0,
+  gullPan: 0,
+  forestBirdProximity: 0.15,
+  birdPan: 0,
+  breezeLevel: 0.36,
+  carProximity: 0,
+  carPan: 0,
+  closestCarId: '',
+  metroProximity: 0,
+  metroSpeedFactor: 0,
+  metroPan: 0,
+  portProximity: 0,
+  zoneLabel: '高空全盘微风',
+};
 
 class MountainSeaAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private musicBus: GainNode | null = null;
   private natureBus: GainNode | null = null;
+  private trafficBus: GainNode | null = null;
   private reverbNode: ConvolverNode | null = null;
   private reverbSend: GainNode | null = null;
 
-  // Nature continuous nodes
-  private surfSourceL: AudioBufferSourceNode | null = null;
-  private surfSourceR: AudioBufferSourceNode | null = null;
-  private breezeSource: AudioBufferSourceNode | null = null;
+  // Continuous 3D Spatial Nature & Traffic Nodes
   private surfSpatialGain: GainNode | null = null;
+  private surfCloseFoamFilter: BiquadFilterNode | null = null;
+  private surfPanner: StereoPannerNode | null = null;
   private breezeSpatialGain: GainNode | null = null;
   private breezeFilter: BiquadFilterNode | null = null;
+
+  private roadRumbleGain: GainNode | null = null;
+  private roadRumblePanner: StereoPannerNode | null = null;
+  private metroHumGain: GainNode | null = null;
+  private metroHumOsc: OscillatorNode | null = null;
+  private metroHumPanner: StereoPannerNode | null = null;
+
   private padNodes: { osc: OscillatorNode; gain: GainNode }[] = [];
+  private sharedNoiseBuf: AudioBuffer | null = null;
 
   private schedulerTimer: number | null = null;
-  private birdTimer: number | null = null;
+  private sfxLoopTimer: number | null = null;
   private stepIndex = 0;
 
   private isPlaying = false;
   private style: MusicStyleId = 'coastal-piano';
-  private musicVolume = 0.36; // 0..1
-  private natureVolume = 0.48; // 0..1
-  private spatial: SpatialAudioHint = {
-    seaPresence: 0.65,
-    mountainPresence: 0.35,
-    breezeAltitude: 0.45,
-  };
+  private musicVolume = 0.36;
+  private natureVolume = 0.54;
+  private trafficEnabled = true;
+
+  private frame: SpatialProximityFrame = { ...DEFAULT_PROXIMITY_FRAME };
+  private prevClosestCarId = '';
+  private lastPassByAt = 0;
+  private nextGullAllowedAt = 0;
+  private nextBirdAllowedAt = 0;
+  private nextHornAllowedAt = 0;
+  private nextShipHornAllowedAt = 0;
 
   private createPinkNoiseBuffer(ctx: AudioContext, seconds: number, seedOffset = 0): AudioBuffer {
     const length = Math.floor(ctx.sampleRate * seconds);
@@ -91,7 +145,6 @@ class MountainSeaAudioEngine {
         s = (s * 16807) % 2147483647;
         return (s - 1) / 1073741823.5 - 1.0;
       };
-      // Cross-fade loop seam smoothly over 0.5s
       const fadeSamples = Math.floor(ctx.sampleRate * 0.5);
       for (let i = 0; i < length; i++) {
         const white = rnd();
@@ -124,7 +177,6 @@ class MountainSeaAudioEngine {
         const t = i / len;
         const env = Math.pow(1 - t, 2.75);
         const raw = (Math.random() * 2 - 1) * env;
-        // Warm low-passed concert-hall decay
         lp = lp * 0.72 + raw * 0.28;
         d[i] = lp * 0.55;
       }
@@ -157,30 +209,50 @@ class MountainSeaAudioEngine {
     natureBus.connect(master);
     this.natureBus = natureBus;
 
-    // Lush Stereo Convolution Reverb Bus
+    const trafficBus = ctx.createGain();
+    trafficBus.gain.setValueAtTime(this.trafficEnabled ? this.natureVolume : 0.0001, ctx.currentTime);
+    trafficBus.connect(master);
+    this.trafficBus = trafficBus;
+
     const convolver = ctx.createConvolver();
     convolver.buffer = this.createStereoReverbBuffer(ctx, 2.6);
     const reverbSend = ctx.createGain();
-    reverbSend.gain.setValueAtTime(0.58, ctx.currentTime);
+    reverbSend.gain.setValueAtTime(0.56, ctx.currentTime);
     reverbSend.connect(convolver);
     convolver.connect(master);
     this.reverbNode = convolver;
     this.reverbSend = reverbSend;
 
-    this.setupNatureLayers(ctx, natureBus);
+    this.setupSpatialNatureAndTrafficLayers(ctx, natureBus, trafficBus);
     this.rebuildWarmPad();
     return ctx;
   }
 
-  private setupNatureLayers(ctx: AudioContext, natureBus: GainNode) {
-    const noiseBuf = this.createPinkNoiseBuffer(ctx, 8.0, 1);
+  private setupSpatialNatureAndTrafficLayers(
+    ctx: AudioContext,
+    natureBus: GainNode,
+    trafficBus: GainNode
+  ) {
+    const noiseBuf1 = this.createPinkNoiseBuffer(ctx, 8.0, 1);
     const noiseBuf2 = this.createPinkNoiseBuffer(ctx, 9.5, 2);
+    this.sharedNoiseBuf = noiseBuf1;
 
-    // 1) Rolling Stereo Ocean Surf Layer (Tidal Swell LFOs modulating wave crash filter & amplitude!)
+    // 1) Distance-Attenuated Rolling Stereo Ocean Surf + Close-Shore Foam Filter
     const surfSpatial = ctx.createGain();
-    surfSpatial.gain.setValueAtTime(0.75, ctx.currentTime);
-    surfSpatial.connect(natureBus);
+    surfSpatial.gain.setValueAtTime(0.16, ctx.currentTime);
+    const surfFoam = ctx.createBiquadFilter();
+    surfFoam.type = 'lowpass';
+    surfFoam.frequency.setValueAtTime(420, ctx.currentTime);
+    const surfPan = ctx.createStereoPanner();
+    surfPan.pan.setValueAtTime(0, ctx.currentTime);
+
+    surfSpatial.connect(surfFoam);
+    surfFoam.connect(surfPan);
+    surfPan.connect(natureBus);
+
     this.surfSpatialGain = surfSpatial;
+    this.surfCloseFoamFilter = surfFoam;
+    this.surfPanner = surfPan;
 
     const buildWaveChannel = (buf: AudioBuffer, panVal: number, swellHz: number) => {
       const src = ctx.createBufferSource();
@@ -189,29 +261,28 @@ class MountainSeaAudioEngine {
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(340, ctx.currentTime);
-      filter.Q.setValueAtTime(0.85, ctx.currentTime);
+      filter.frequency.setValueAtTime(420, ctx.currentTime);
+      filter.Q.setValueAtTime(0.9, ctx.currentTime);
 
       const waveGain = ctx.createGain();
-      waveGain.gain.setValueAtTime(0.32, ctx.currentTime);
+      waveGain.gain.setValueAtTime(0.38, ctx.currentTime);
 
       const panner = ctx.createStereoPanner();
       panner.pan.setValueAtTime(panVal, ctx.currentTime);
 
-      // Slow ocean swell LFO (~9–11s per wave crest & foam recede!)
       const lfo = ctx.createOscillator();
       lfo.type = 'sine';
       lfo.frequency.setValueAtTime(swellHz, ctx.currentTime);
 
-      const lfoAmpGain = ctx.createGain();
-      lfoAmpGain.gain.setValueAtTime(0.24, ctx.currentTime);
-      lfo.connect(lfoAmpGain);
-      lfoAmpGain.connect(waveGain.gain);
+      const lfoAmp = ctx.createGain();
+      lfoAmp.gain.setValueAtTime(0.28, ctx.currentTime);
+      lfo.connect(lfoAmp);
+      lfoAmp.connect(waveGain.gain);
 
-      const lfoFreqGain = ctx.createGain();
-      lfoFreqGain.gain.setValueAtTime(290, ctx.currentTime);
-      lfo.connect(lfoFreqGain);
-      lfoFreqGain.connect(filter.frequency);
+      const lfoFreq = ctx.createGain();
+      lfoFreq.gain.setValueAtTime(360, ctx.currentTime);
+      lfo.connect(lfoFreq);
+      lfoFreq.connect(filter.frequency);
 
       src.connect(filter);
       filter.connect(waveGain);
@@ -220,15 +291,14 @@ class MountainSeaAudioEngine {
 
       src.start();
       lfo.start();
-      return src;
     };
 
-    this.surfSourceL = buildWaveChannel(noiseBuf, -0.45, 0.105); // ~9.5s left wave cycle
-    this.surfSourceR = buildWaveChannel(noiseBuf2, 0.45, 0.088); // ~11.3s right wave cycle
+    buildWaveChannel(noiseBuf1, -0.42, 0.105);
+    buildWaveChannel(noiseBuf2, 0.42, 0.088);
 
-    // 2) Gusting Coastal Sea Breeze Layer (Airy swept bandpass resonance!)
+    // 2) Gusting Coastal & Mountain Breeze Layer
     const breezeSpatial = ctx.createGain();
-    breezeSpatial.gain.setValueAtTime(0.45, ctx.currentTime);
+    breezeSpatial.gain.setValueAtTime(0.34, ctx.currentTime);
     breezeSpatial.connect(natureBus);
     this.breezeSpatialGain = breezeSpatial;
 
@@ -238,19 +308,18 @@ class MountainSeaAudioEngine {
 
     const bFilter = ctx.createBiquadFilter();
     bFilter.type = 'bandpass';
-    bFilter.frequency.setValueAtTime(480, ctx.currentTime);
-    bFilter.Q.setValueAtTime(2.4, ctx.currentTime);
+    bFilter.frequency.setValueAtTime(460, ctx.currentTime);
+    bFilter.Q.setValueAtTime(2.5, ctx.currentTime);
     this.breezeFilter = bFilter;
 
     const bGain = ctx.createGain();
-    bGain.gain.setValueAtTime(0.28, ctx.currentTime);
+    bGain.gain.setValueAtTime(0.26, ctx.currentTime);
 
-    // Dual incommensurate wind-gust LFOs so sea breeze rises & falls organically
     const gustLfo1 = ctx.createOscillator();
     gustLfo1.type = 'sine';
     gustLfo1.frequency.setValueAtTime(0.068, ctx.currentTime);
     const gustAmp = ctx.createGain();
-    gustAmp.gain.setValueAtTime(0.19, ctx.currentTime);
+    gustAmp.gain.setValueAtTime(0.18, ctx.currentTime);
     gustLfo1.connect(gustAmp);
     gustAmp.connect(bGain.gain);
 
@@ -258,18 +327,64 @@ class MountainSeaAudioEngine {
     gustLfo2.type = 'sine';
     gustLfo2.frequency.setValueAtTime(0.115, ctx.currentTime);
     const gustFreq = ctx.createGain();
-    gustFreq.gain.setValueAtTime(195, ctx.currentTime);
+    gustFreq.gain.setValueAtTime(185, ctx.currentTime);
     gustLfo2.connect(gustFreq);
-    gustFreq.connect(bFilter.frequency);
+    gustLfo2.connect(bFilter.frequency);
 
     bSrc.connect(bFilter);
     bFilter.connect(bGain);
     bGain.connect(breezeSpatial);
-
     bSrc.start();
     gustLfo1.start();
     gustLfo2.start();
-    this.breezeSource = bSrc;
+
+    // 3) Close-Up Street Tire-on-Asphalt Rolling Hum (0.0 at overview/courtyard; swells smoothly <45m alt & <85m road!)
+    const roadSrc = ctx.createBufferSource();
+    roadSrc.buffer = noiseBuf1;
+    roadSrc.loop = true;
+
+    const roadBp = ctx.createBiquadFilter();
+    roadBp.type = 'bandpass';
+    roadBp.frequency.setValueAtTime(260, ctx.currentTime);
+    roadBp.Q.setValueAtTime(1.1, ctx.currentTime);
+
+    const roadGain = ctx.createGain();
+    roadGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    const roadPan = ctx.createStereoPanner();
+    roadPan.pan.setValueAtTime(0, ctx.currentTime);
+
+    roadSrc.connect(roadBp);
+    roadBp.connect(roadGain);
+    roadGain.connect(roadPan);
+    roadPan.connect(trafficBus);
+    roadSrc.start();
+
+    this.roadRumbleGain = roadGain;
+    this.roadRumblePanner = roadPan;
+
+    // 4) Close-Up Shenzhen Metro Line 12 Departure Traction Hum (VVVF + Rail Glide near 左炮台东站!)
+    const metroOsc = ctx.createOscillator();
+    metroOsc.type = 'triangle';
+    metroOsc.frequency.setValueAtTime(135, ctx.currentTime);
+
+    const metroLp = ctx.createBiquadFilter();
+    metroLp.type = 'lowpass';
+    metroLp.frequency.setValueAtTime(420, ctx.currentTime);
+
+    const metroGain = ctx.createGain();
+    metroGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    const metroPan = ctx.createStereoPanner();
+    metroPan.pan.setValueAtTime(0, ctx.currentTime);
+
+    metroOsc.connect(metroLp);
+    metroLp.connect(metroGain);
+    metroGain.connect(metroPan);
+    metroPan.connect(trafficBus);
+    metroOsc.start();
+
+    this.metroHumOsc = metroOsc;
+    this.metroHumGain = metroGain;
+    this.metroHumPanner = metroPan;
   }
 
   private rebuildWarmPad() {
@@ -288,10 +403,10 @@ class MountainSeaAudioEngine {
     const ctx = this.ctx;
     const freqs =
       this.style === 'coastal-piano'
-        ? [130.81, 196.0, 246.94, 293.66] // Warm Cmaj9 airy coastal pad
+        ? [130.81, 196.0, 246.94, 293.66]
         : this.style === 'sunset-lounge'
-        ? [110.0, 164.81, 196.0, 261.63] // Mellow Am9 sunset harbor pad
-        : [146.83, 220.0, 293.66]; // Pure D-A-D zen drone
+        ? [110.0, 164.81, 196.0, 261.63]
+        : [146.83, 220.0, 293.66];
 
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
@@ -309,24 +424,282 @@ class MountainSeaAudioEngine {
     });
   }
 
+  // ==========================================================================
+  // Discrete 3D Proximity Event Synthesizers (Seagulls, Forest Birds, Car Pass-By, Polite Horn, Ship Horn)
+  // ==========================================================================
+
+  private playVisibleSeagullCall(proximity: number, panVal: number) {
+    if (!this.ctx || !this.natureBus || !this.isPlaying) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = (0.012 + proximity * 0.032) * (0.7 + Math.random() * 0.3);
+
+    // Authentic 2-call coastal seagull cry ("kee-yah, kee-yah") panned to the visible gull's screen X!
+    const syllables = Math.random() < 0.65 ? [0, 0.54] : [0];
+    syllables.forEach((off, idx) => {
+      const t0 = now + off;
+      const dur = idx === 0 ? 0.44 : 0.38;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      const topHz = (1340 + Math.random() * 140) * (idx === 1 ? 0.94 : 1);
+      osc.frequency.setValueAtTime(topHz * 0.84, t0);
+      osc.frequency.linearRampToValueAtTime(topHz, t0 + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(topHz * 0.58, t0 + dur);
+
+      const formant = ctx.createBiquadFilter();
+      formant.type = 'bandpass';
+      formant.frequency.setValueAtTime(1320, t0);
+      formant.Q.setValueAtTime(3.6, t0);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(vol, t0 + 0.06);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      const pan = ctx.createStereoPanner();
+      pan.pan.setValueAtTime(Math.max(-0.92, Math.min(0.92, panVal)), t0);
+
+      osc.connect(formant);
+      formant.connect(env);
+      env.connect(pan);
+      pan.connect(this.natureBus!);
+      if (this.reverbSend) pan.connect(this.reverbSend);
+
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.04);
+    });
+  }
+
+  private playForestSongbirdCall(proximity: number, panVal: number) {
+    if (!this.ctx || !this.natureBus || !this.isPlaying) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = 0.012 + proximity * 0.03;
+
+    // Alternating crisp triple mountain-tit chirp & warbling forest bulbul phrase
+    const notes =
+      Math.random() < 0.55
+        ? [
+            { dt: 0, f1: 2420, f2: 2880, d: 0.11 },
+            { dt: 0.14, f1: 2560, f2: 3050, d: 0.11 },
+            { dt: 0.29, f1: 2920, f2: 2340, d: 0.16 },
+          ]
+        : [
+            { dt: 0, f1: 1980, f2: 2380, d: 0.15 },
+            { dt: 0.18, f1: 2450, f2: 2120, d: 0.18 },
+          ];
+
+    const pan = ctx.createStereoPanner();
+    pan.pan.setValueAtTime(
+      Math.max(-0.92, Math.min(0.92, panVal + (Math.random() - 0.5) * 0.25)),
+      now
+    );
+    pan.connect(this.natureBus);
+    if (this.reverbSend) pan.connect(this.reverbSend);
+
+    notes.forEach((n) => {
+      const t0 = now + n.dt;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.f1, t0);
+      osc.frequency.exponentialRampToValueAtTime(n.f2, t0 + n.d * 0.65);
+      osc.frequency.exponentialRampToValueAtTime(n.f1 * 0.92, t0 + n.d);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.d);
+
+      osc.connect(g);
+      g.connect(pan);
+      osc.start(t0);
+      osc.stop(t0 + n.d + 0.03);
+    });
+  }
+
+  private playCarPassByWhoosh(proximity: number, panCenter: number) {
+    if (!this.ctx || !this.trafficBus || !this.sharedNoiseBuf || !this.isPlaying || !this.trafficEnabled) {
+      return;
+    }
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const dur = 1.15;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this.sharedNoiseBuf;
+    src.loop = true;
+
+    // Doppler frequency drop as the car sweeps past the lens!
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.setValueAtTime(1.4, now);
+    bp.frequency.setValueAtTime(640, now);
+    bp.frequency.exponentialRampToValueAtTime(280, now + dur);
+
+    const g = ctx.createGain();
+    const peak = Math.min(0.22, proximity * 0.24);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(peak, now + dur * 0.38);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    const pan = ctx.createStereoPanner();
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const pStart = Math.max(-0.95, Math.min(0.95, panCenter - dir * 0.55));
+    const pEnd = Math.max(-0.95, Math.min(0.95, panCenter + dir * 0.55));
+    pan.pan.setValueAtTime(pStart, now);
+    pan.pan.linearRampToValueAtTime(pEnd, now + dur);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(pan);
+    pan.connect(this.trafficBus);
+
+    src.start(now, Math.random() * 3.0);
+    src.stop(now + dur + 0.05);
+  }
+
+  private playPoliteCarHorn(proximity: number, panVal: number) {
+    if (!this.ctx || !this.trafficBus || !this.isPlaying || !this.trafficEnabled) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = (0.012 + proximity * 0.028) * 0.85;
+
+    // Realistic dual-tone automotive horn (F4 349.23 Hz + A4 440.0 Hz major third)
+    const taps =
+      Math.random() < 0.55
+        ? [
+            { dt: 0, dur: 0.11 },
+            { dt: 0.16, dur: 0.19 },
+          ]
+        : [{ dt: 0, dur: 0.18 }];
+
+    const pan = ctx.createStereoPanner();
+    pan.pan.setValueAtTime(Math.max(-0.9, Math.min(0.9, panVal)), now);
+    pan.connect(this.trafficBus);
+    if (this.reverbSend) pan.connect(this.reverbSend);
+
+    taps.forEach((tap) => {
+      const t0 = now + tap.dt;
+      [349.23, 440.0].forEach((freq) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, t0);
+
+        const hornBell = ctx.createBiquadFilter();
+        hornBell.type = 'bandpass';
+        hornBell.frequency.setValueAtTime(1150, t0);
+        hornBell.Q.setValueAtTime(1.8, t0);
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.linearRampToValueAtTime(vol, t0 + 0.016);
+        env.gain.setValueAtTime(vol * 0.92, t0 + Math.max(0.02, tap.dur - 0.03));
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + tap.dur);
+
+        osc.connect(hornBell);
+        hornBell.connect(env);
+        env.connect(pan);
+
+        osc.start(t0);
+        osc.stop(t0 + tap.dur + 0.03);
+      });
+    });
+  }
+
+  private playDistantHarborShipHorn(proximity: number) {
+    if (!this.ctx || !this.trafficBus || !this.isPlaying || !this.trafficEnabled) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = 0.015 + proximity * 0.022;
+    const dur = 2.1;
+
+    const pan = ctx.createStereoPanner();
+    pan.pan.setValueAtTime(-0.35 + Math.random() * 0.7, now);
+    pan.connect(this.trafficBus);
+    if (this.reverbSend) pan.connect(this.reverbSend);
+
+    [98.0, 146.83].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(310, now);
+
+      const env = ctx.createGain();
+      const gPeak = i === 0 ? vol : vol * 0.55;
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(gPeak, now + 0.35);
+      env.gain.setValueAtTime(gPeak * 0.88, now + dur - 0.55);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc.connect(lp);
+      lp.connect(env);
+      env.connect(pan);
+      osc.start(now);
+      osc.stop(now + dur + 0.08);
+    });
+  }
+
+  private evaluateSpatialEvents() {
+    if (!this.ctx || !this.isPlaying) return;
+    const nowMs = performance.now();
+    const f = this.frame;
+
+    // 1) Seagull in View Frustum -> occasional distance-scaled stereo gull call!
+    if (f.visibleGullProximity > 0.14 && nowMs >= this.nextGullAllowedAt) {
+      this.playVisibleSeagullCall(f.visibleGullProximity, f.gullPan);
+      const waitMs = 6500 + (1 - f.visibleGullProximity) * 9000 + Math.random() * 5500;
+      this.nextGullAllowedAt = nowMs + waitMs;
+    }
+
+    // 2) Close to Chiwan Mountain Forest / Low Garden Canopy -> crisp stereo songbirds!
+    const effectiveBirdProx =
+      this.style === 'mountain-zen' ? Math.max(0.38, f.forestBirdProximity) : f.forestBirdProximity;
+    if (effectiveBirdProx > 0.18 && nowMs >= this.nextBirdAllowedAt) {
+      this.playForestSongbirdCall(effectiveBirdProx, f.birdPan);
+      const waitMs = 4200 + (1 - effectiveBirdProx) * 7500 + Math.random() * 4500;
+      this.nextBirdAllowedAt = nowMs + waitMs;
+    }
+
+    // 3) Low-Altitude Close to Street Traffic -> occasional polite dual-tone car horn!
+    if (this.trafficEnabled && f.carProximity > 0.32 && nowMs >= this.nextHornAllowedAt) {
+      if (Math.random() < 0.45) {
+        this.playPoliteCarHorn(f.carProximity, f.carPan);
+      }
+      this.nextHornAllowedAt = nowMs + 13_000 + Math.random() * 14_000;
+    }
+
+    // 4) Close to Chiwan Port Piers -> rare distant deep container vessel horn!
+    if (this.trafficEnabled && f.portProximity > 0.36 && nowMs >= this.nextShipHornAllowedAt) {
+      if (Math.random() < 0.5) {
+        this.playDistantHarborShipHorn(f.portProximity);
+      }
+      this.nextShipHornAllowedAt = nowMs + 26_000 + Math.random() * 18_000;
+    }
+  }
+
+  // ==========================================================================
+  // Generative Musical Instrument Voices (Piano / Rhodes Lounge / Zen Guqin)
+  // ==========================================================================
+
   private triggerMusicalNote() {
     if (!this.ctx || !this.musicBus || !this.isPlaying || this.style === 'waves-only') return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
 
     if (this.style === 'coastal-piano') {
-      // Warm Felt Piano Lyrical Coastal Arpeggio Progression (Cmaj9 -> Fmaj9 -> Am7 -> G6)
       const progressions = [
-        [261.63, 329.63, 392.0, 493.88, 587.33, 659.25], // Cmaj9
-        [174.61, 261.63, 349.23, 440.0, 523.25, 659.25], // Fmaj9
-        [220.0, 261.63, 329.63, 392.0, 523.25, 587.33], // Am9
-        [196.0, 246.94, 293.66, 392.0, 440.0, 587.33], // G6/9
+        [261.63, 329.63, 392.0, 493.88, 587.33, 659.25],
+        [174.61, 261.63, 349.23, 440.0, 523.25, 659.25],
+        [220.0, 261.63, 329.63, 392.0, 523.25, 587.33],
+        [196.0, 246.94, 293.66, 392.0, 440.0, 587.33],
       ];
       const bar = Math.floor(this.stepIndex / 8) % progressions.length;
       const chord = progressions[bar];
       const pattern = [0, 2, 3, 5, 4, 3, 1, 2];
       const noteIdx = pattern[this.stepIndex % pattern.length];
-      // Occasional gentle rest for breathing room
       if (this.stepIndex % 11 === 7) {
         this.stepIndex++;
         return;
@@ -334,17 +707,15 @@ class MountainSeaAudioEngine {
       const freq = chord[noteIdx];
       this.playFeltPianoNote(ctx, now, freq, noteIdx === 0 ? 0.14 : 0.1, 2.8);
     } else if (this.style === 'sunset-lounge') {
-      // Sunset Harbor Rhodes Electric Piano Warm Extended Chords & Slow Melody
       const chords = [
-        [174.61, 261.63, 329.63, 440.0, 587.33], // Fmaj13
-        [164.81, 246.94, 293.66, 392.0, 493.88], // Em7
-        [146.83, 220.0, 261.63, 349.23, 440.0], // Dm9
-        [130.81, 196.0, 246.94, 329.63, 392.0], // Cmaj7
+        [174.61, 261.63, 329.63, 440.0, 587.33],
+        [164.81, 246.94, 293.66, 392.0, 493.88],
+        [146.83, 220.0, 261.63, 349.23, 440.0],
+        [130.81, 196.0, 246.94, 329.63, 392.0],
       ];
       const stepInBar = this.stepIndex % 8;
       const chord = chords[Math.floor(this.stepIndex / 8) % chords.length];
       if (stepInBar === 0) {
-        // Rolled warm Rhodes chord
         chord.slice(0, 4).forEach((f, i) => {
           this.playRhodesNote(ctx, now + i * 0.055, f, 0.075, 3.6);
         });
@@ -353,14 +724,12 @@ class MountainSeaAudioEngine {
         this.playRhodesNote(ctx, now, leadFreq, 0.07, 2.4);
       }
     } else if (this.style === 'mountain-zen') {
-      // Mountain & Sea Zen Pentatonic Guqin Harmonics + Crystalline Wind Chimes
       const guqinScale = [146.83, 164.81, 196.0, 220.0, 246.94, 293.66, 329.63, 392.0, 440.0];
       const step = this.stepIndex % 10;
       if (step === 0 || step === 3 || step === 6) {
         const f = guqinScale[(this.stepIndex * 3) % guqinScale.length];
         this.playGuqinPluck(ctx, now, f, 0.12, 3.8);
       } else if (step === 8) {
-        // Delicate wind chime overtone shimmer
         const chimeBase = [880, 987.77, 1174.66, 1318.51];
         const cf = chimeBase[Math.floor(Math.random() * chimeBase.length)];
         this.playWindChime(ctx, now, cf, 0.045);
@@ -428,7 +797,6 @@ class MountainSeaAudioEngine {
     carrier.type = 'sine';
     carrier.frequency.setValueAtTime(freq, time);
 
-    // Classic Rhodes tine overtone (7x decaying FM bell)
     mod.type = 'sine';
     mod.frequency.setValueAtTime(freq * 7, time);
     modGain.gain.setValueAtTime(freq * 0.65, time);
@@ -465,7 +833,6 @@ class MountainSeaAudioEngine {
     osc.type = 'sawtooth';
     harmonic.type = 'sine';
 
-    // Subtle silk-string pitch slide into note
     osc.frequency.setValueAtTime(freq * 0.985, time);
     osc.frequency.exponentialRampToValueAtTime(freq, time + 0.09);
     harmonic.frequency.setValueAtTime(freq * 2, time);
@@ -512,81 +879,12 @@ class MountainSeaAudioEngine {
     osc.stop(time + 2.65);
   }
 
-  private triggerNaturalBirdCall() {
-    if (!this.ctx || !this.natureBus || !this.isPlaying) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-
-    const preferMountainBird =
-      this.style === 'mountain-zen' || this.spatial.mountainPresence > this.spatial.seaPresence;
-
-    if (preferMountainBird) {
-      // Crisp double-note Chiwan Mountain songbird chirp
-      [0, 0.16].forEach((offset, i) => {
-        const t0 = now + offset;
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        const fStart = i === 0 ? 2350 : 2680;
-        osc.frequency.setValueAtTime(fStart, t0);
-        osc.frequency.exponentialRampToValueAtTime(fStart * 1.18, t0 + 0.065);
-        osc.frequency.exponentialRampToValueAtTime(fStart * 0.92, t0 + 0.13);
-
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.linearRampToValueAtTime(0.026, t0 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
-
-        const pan = ctx.createStereoPanner();
-        pan.pan.setValueAtTime((Math.random() - 0.5) * 1.2, t0);
-
-        osc.connect(g);
-        g.connect(pan);
-        pan.connect(this.natureBus!);
-        if (this.reverbSend) pan.connect(this.reverbSend);
-
-        osc.start(t0);
-        osc.stop(t0 + 0.16);
-      });
-    } else {
-      // Distant gliding Lingdingyang seagull cry across the bay
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1180, now);
-      osc.frequency.linearRampToValueAtTime(1420, now + 0.11);
-      osc.frequency.exponentialRampToValueAtTime(820, now + 0.48);
-
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1250, now);
-      bp.Q.setValueAtTime(3.2, now);
-
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.022, now + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.52);
-
-      const pan = ctx.createStereoPanner();
-      pan.pan.setValueAtTime((Math.random() - 0.5) * 1.3, now);
-
-      osc.connect(bp);
-      bp.connect(g);
-      g.connect(pan);
-      if (this.reverbSend) pan.connect(this.reverbSend);
-
-      osc.start(now);
-      osc.stop(now + 0.56);
-    }
-  }
-
   private startLoops() {
     this.stopLoops();
     const stepMs =
       this.style === 'sunset-lounge' ? 680 : this.style === 'mountain-zen' ? 760 : 620;
     this.schedulerTimer = window.setInterval(() => this.triggerMusicalNote(), stepMs);
-    this.birdTimer = window.setInterval(
-      () => this.triggerNaturalBirdCall(),
-      9500 + Math.floor(Math.random() * 5500)
-    );
+    this.sfxLoopTimer = window.setInterval(() => this.evaluateSpatialEvents(), 1400);
   }
 
   private stopLoops() {
@@ -594,9 +892,9 @@ class MountainSeaAudioEngine {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
     }
-    if (this.birdTimer !== null) {
-      clearInterval(this.birdTimer);
-      this.birdTimer = null;
+    if (this.sfxLoopTimer !== null) {
+      clearInterval(this.sfxLoopTimer);
+      this.sfxLoopTimer = null;
     }
   }
 
@@ -619,6 +917,7 @@ class MountainSeaAudioEngine {
     this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
     this.masterGain.gain.linearRampToValueAtTime(0.85, now + softFadeSeconds);
 
+    this.updateProximityFrame(this.frame);
     this.startLoops();
     return true;
   }
@@ -660,32 +959,92 @@ class MountainSeaAudioEngine {
   public setNatureVolume(vol: number) {
     this.natureVolume = Math.max(0, Math.min(1, vol));
     if (this.ctx && this.natureBus) {
-      this.natureBus.gain.setTargetAtTime(
-        Math.max(0.0001, this.natureVolume),
+      const v = Math.max(0.0001, this.natureVolume);
+      this.natureBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08);
+      if (this.trafficBus) {
+        this.trafficBus.gain.setTargetAtTime(
+          this.trafficEnabled ? v : 0.0001,
+          this.ctx.currentTime,
+          0.1
+        );
+      }
+    }
+  }
+
+  public setTrafficEnabled(enabled: boolean) {
+    this.trafficEnabled = enabled;
+    if (this.ctx && this.trafficBus) {
+      this.trafficBus.gain.setTargetAtTime(
+        enabled ? Math.max(0.0001, this.natureVolume) : 0.0001,
         this.ctx.currentTime,
-        0.08
+        0.15
       );
     }
   }
 
   /**
-   * Smoothly adapts sea-surf swell vs airy balcony breeze based on live 3D camera viewpoint!
+   * Real-time 3D Camera-to-Scene Distance & Frustum Update (~5 Hz direct call from CameraRig!)
    */
-  public updateSpatialHint(hint: SpatialAudioHint) {
-    this.spatial = hint;
-    if (!this.ctx || !this.surfSpatialGain || !this.breezeSpatialGain || !this.breezeFilter) {
-      return;
-    }
-    const now = this.ctx.currentTime;
-    // Stronger rolling surf when looking out over the sea or on south balconies
-    const surfGain = 0.45 + hint.seaPresence * 0.55;
-    // Airier whistling coastal breeze on high balconies / mountain summit
-    const breezeGain = 0.32 + hint.breezeAltitude * 0.48 + hint.mountainPresence * 0.15;
-    const breezeCenterHz = 380 + hint.breezeAltitude * 280;
+  public updateProximityFrame(next: SpatialProximityFrame) {
+    const prevCarId = this.prevClosestCarId;
+    this.frame = next;
+    this.prevClosestCarId = next.closestCarId;
 
-    this.surfSpatialGain.gain.setTargetAtTime(surfGain, now, 0.45);
-    this.breezeSpatialGain.gain.setTargetAtTime(breezeGain, now, 0.45);
-    this.breezeFilter.frequency.setTargetAtTime(breezeCenterHz, now, 0.5);
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1) Ocean Surf Distance Attenuation & Close-Shore Foam Detail
+    if (this.surfSpatialGain && this.surfCloseFoamFilter && this.surfPanner) {
+      const surfGain = 0.06 + Math.pow(next.seaWaveProximity, 1.35) * 0.98;
+      const foamCutoff = 320 + Math.pow(next.seaWaveProximity, 1.5) * 1450;
+      this.surfSpatialGain.gain.setTargetAtTime(surfGain, now, 0.25);
+      this.surfCloseFoamFilter.frequency.setTargetAtTime(foamCutoff, now, 0.28);
+      this.surfPanner.pan.setTargetAtTime(next.seaPan * 0.65, now, 0.25);
+    }
+
+    // 2) Breeze Altitude & Openness
+    if (this.breezeSpatialGain && this.breezeFilter) {
+      const bGain = 0.16 + next.breezeLevel * 0.56;
+      const bHz = 360 + next.breezeLevel * 310;
+      this.breezeSpatialGain.gain.setTargetAtTime(bGain, now, 0.28);
+      this.breezeFilter.frequency.setTargetAtTime(bHz, now, 0.32);
+    }
+
+    // 3) Close-Up Street Vehicle Tire Hum + Doppler Pass-By Trigger
+    if (this.roadRumbleGain && this.roadRumblePanner) {
+      const rGain =
+        this.trafficEnabled && next.carProximity > 0.05
+          ? Math.pow(next.carProximity, 1.7) * 0.42
+          : 0.0001;
+      this.roadRumbleGain.gain.setTargetAtTime(Math.max(0.0001, rGain), now, 0.18);
+      this.roadRumblePanner.pan.setTargetAtTime(next.carPan, now, 0.18);
+
+      const nowMs = performance.now();
+      if (
+        this.isPlaying &&
+        this.trafficEnabled &&
+        next.carProximity > 0.42 &&
+        next.closestCarId &&
+        prevCarId &&
+        next.closestCarId !== prevCarId &&
+        nowMs - this.lastPassByAt > 2600
+      ) {
+        this.lastPassByAt = nowMs;
+        this.playCarPassByWhoosh(next.carProximity, next.carPan);
+      }
+    }
+
+    // 4) Close-Up Line 12 Metro Train Departure Traction Inverter & Rail Hum
+    if (this.metroHumGain && this.metroHumOsc && this.metroHumPanner) {
+      const mGain =
+        this.trafficEnabled && next.metroProximity > 0.08 && next.metroSpeedFactor > 0.04
+          ? Math.pow(next.metroProximity, 1.5) * next.metroSpeedFactor * 0.055
+          : 0.0001;
+      const mFreq = 115 + next.metroSpeedFactor * 165;
+      this.metroHumGain.gain.setTargetAtTime(Math.max(0.0001, mGain), now, 0.2);
+      this.metroHumOsc.frequency.setTargetAtTime(mFreq, now, 0.25);
+      this.metroHumPanner.pan.setTargetAtTime(next.metroPan, now, 0.2);
+    }
   }
 }
 

@@ -20,7 +20,14 @@ import {
   SeasonKey,
   SolarInfo,
 } from './solarAndTerrain';
-import { SpatialAudioHint } from '../audio/mountainSeaAudioEngine';
+import {
+  ALL_BIRD_SEEDS,
+  evalBirdPos,
+  evalMetroTrainWorldState,
+  evalVehicleWorldPos,
+  ROAD_FLEET_SPECS,
+} from './spatialSoundTargets';
+import { mountainSeaAudio } from '../audio/mountainSeaAudioEngine';
 
 export { computeShenzhenSun };
 export type { SeasonKey, SolarInfo };
@@ -29,14 +36,14 @@ interface CameraRigProps {
   cameraGoal: { position: [number, number, number]; target: [number, number, number]; key: number };
   balconyMode: boolean;
   unitSelection: UnitSelection | null;
-  onSpatialAudioChange?: (hint: SpatialAudioHint) => void;
+  onSoundZoneChange?: (zoneLabel: string) => void;
 }
 
 const CameraRig: React.FC<CameraRigProps> = ({
   cameraGoal,
   balconyMode,
   unitSelection,
-  onSpatialAudioChange,
+  onSoundZoneChange,
 }) => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera, gl } = useThree();
@@ -45,12 +52,14 @@ const CameraRig: React.FC<CameraRigProps> = ({
   const animating = useRef(false);
   const prevBalconyRef = useRef(false);
   const audioSampleTimerRef = useRef(0);
-  const lastAudioHintRef = useRef<SpatialAudioHint>({
-    seaPresence: 0.65,
-    mountainPresence: 0.35,
-    breezeAltitude: 0.45,
-  });
+  const prevZoneLabelRef = useRef('高空全盘微风');
+
   const lookVec = useMemo(() => new THREE.Vector3(), []);
+  const rightVec = useMemo(() => new THREE.Vector3(), []);
+  const upVec = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  const tempPos = useMemo(() => new THREE.Vector3(), []);
+  const ndcPos = useMemo(() => new THREE.Vector3(), []);
+  const toTargetVec = useMemo(() => new THREE.Vector3(), []);
 
   // 1) Normal Preset Flight: ONLY runs when cameraGoal.key increments or when exiting balconyMode!
   //    Selecting units or dragging/releasing NEVER triggers camera snap-back!
@@ -133,7 +142,7 @@ const CameraRig: React.FC<CameraRigProps> = ({
     return () => dom.removeEventListener('wheel', onWheel);
   }, [balconyMode, camera, gl]);
 
-  useFrame((_, delta) => {
+  useFrame(({ clock }, delta) => {
     if (!controlsRef.current) return;
     if (animating.current && !balconyMode) {
       const alpha = 1 - Math.exp(-delta * 5.0);
@@ -159,46 +168,175 @@ const CameraRig: React.FC<CameraRigProps> = ({
       }
     }
 
-    // Throttled 3D Spatial Audio Telemetry (~2.5 Hz, emits ONLY on meaningful viewpoint shift)
-    if (onSpatialAudioChange) {
-      audioSampleTimerRef.current += delta;
-      if (audioSampleTimerRef.current >= 0.4) {
-        audioSampleTimerRef.current = 0;
-        lookVec.subVectors(controlsRef.current.target, camera.position).normalize();
+    // Real-time 3D Camera-to-Scene Proximity & Frustum Spatial Audio Engine (~4.5 Hz, zero React churn!)
+    audioSampleTimerRef.current += delta;
+    if (audioSampleTimerRef.current >= 0.22) {
+      audioSampleTimerRef.current = 0;
+      const t = clock.getElapsedTime();
+      const camPos = camera.position;
 
-        const seaLook = THREE.MathUtils.clamp((lookVec.z + 0.15) * 0.85, 0, 1);
-        const seaPos = THREE.MathUtils.clamp((camera.position.z + 60) / 360, 0, 1);
-        const seaPresence = Number(
-          THREE.MathUtils.clamp(
-            balconyMode ? 0.55 + seaLook * 0.45 : seaLook * 0.55 + seaPos * 0.45,
-            0.18,
-            1.0
-          ).toFixed(2)
-        );
+      lookVec.subVectors(controlsRef.current.target, camPos).normalize();
+      rightVec.crossVectors(lookVec, upVec).normalize();
 
-        const mtnLook = THREE.MathUtils.clamp((-lookVec.z - 0.1) * 0.85, 0, 1);
-        const mtnPos = THREE.MathUtils.clamp((-camera.position.z + 40) / 280, 0, 1);
-        const mountainPresence = Number(
-          THREE.MathUtils.clamp(mtnLook * 0.5 + mtnPos * 0.5, 0.12, 1.0).toFixed(2)
-        );
+      // 1) Coastline & Ocean Wave 3D Distance Attenuation + Stereo Pan
+      const coastZ = 355;
+      const horizDistToSea = Math.max(0, coastZ - camPos.z);
+      const dist3DToSea = Math.hypot(horizDistToSea, Math.max(0, camPos.y - 6));
+      const seaDistFactor = THREE.MathUtils.clamp(1 - dist3DToSea / 390, 0, 1);
+      const seaGaze = THREE.MathUtils.clamp((lookVec.z + 0.15) * 0.85, 0, 1);
+      const seaWaveProximity = balconyMode
+        ? THREE.MathUtils.clamp(0.24 + seaGaze * 0.42, 0.16, 0.72)
+        : THREE.MathUtils.clamp(seaDistFactor * 0.78 + seaGaze * seaDistFactor * 0.28, 0.06, 1.0);
+      toTargetVec.set(0, -camPos.y, Math.max(40, coastZ - camPos.z)).normalize();
+      const seaPan = THREE.MathUtils.clamp(toTargetVec.dot(rightVec), -0.85, 0.85);
 
-        const breezeAltitude = Number(
-          (balconyMode
-            ? THREE.MathUtils.clamp(0.55 + camera.position.y / 180, 0.6, 1.0)
-            : THREE.MathUtils.clamp(camera.position.y / 210, 0.22, 0.88)
-          ).toFixed(2)
-        );
+      // 2) View-Frustum Seagulls & Chiwan Mountain / Garden Songbirds
+      let bestGullProx = 0;
+      let bestGullPan = 0;
+      let bestMtnBirdProx = 0;
+      let bestBirdPan = 0;
 
-        const prev = lastAudioHintRef.current;
-        if (
-          Math.abs(prev.seaPresence - seaPresence) >= 0.08 ||
-          Math.abs(prev.mountainPresence - mountainPresence) >= 0.08 ||
-          Math.abs(prev.breezeAltitude - breezeAltitude) >= 0.08
-        ) {
-          const next = { seaPresence, mountainPresence, breezeAltitude };
-          lastAudioHintRef.current = next;
-          onSpatialAudioChange(next);
+      for (let i = 0; i < ALL_BIRD_SEEDS.length; i++) {
+        const b = ALL_BIRD_SEEDS[i];
+        evalBirdPos(b, t, tempPos);
+        const d = camPos.distanceTo(tempPos);
+
+        if (b.species === 'seagull') {
+          if (d < 460) {
+            ndcPos.copy(tempPos).project(camera);
+            // Must actually be in front of the lens inside the screen frustum!
+            if (
+              ndcPos.z > 0 &&
+              ndcPos.z < 1 &&
+              Math.abs(ndcPos.x) <= 1.08 &&
+              Math.abs(ndcPos.y) <= 1.08
+            ) {
+              const p = THREE.MathUtils.clamp(1 - d / 440, 0, 1);
+              if (p > bestGullProx) {
+                bestGullProx = p;
+                bestGullPan = THREE.MathUtils.clamp(ndcPos.x, -0.9, 0.9);
+              }
+            }
+          }
+        } else if (d < 290) {
+          const p = THREE.MathUtils.clamp(1 - d / 280, 0, 1);
+          if (p > bestMtnBirdProx) {
+            bestMtnBirdProx = p;
+            toTargetVec.subVectors(tempPos, camPos).normalize();
+            bestBirdPan = THREE.MathUtils.clamp(toTargetVec.dot(rightVec), -0.9, 0.9);
+          }
         }
+      }
+
+      // Forest & Courtyard Garden Canopy Bird Proximity
+      const isInsidePodiumGarden =
+        !balconyMode &&
+        camPos.x > -128 &&
+        camPos.x < 122 &&
+        camPos.z > -118 &&
+        camPos.z < 92 &&
+        camPos.y < 46;
+
+      const mtnGroundY = sampleChiwanMountainHeight(camPos.x, camPos.z);
+      const onMountainSlope =
+        camPos.z < -95 && mtnGroundY > 3 ? THREE.MathUtils.clamp(1 - (camPos.y - mtnGroundY) / 95, 0, 1) : 0;
+      const gardenBirdFactor = isInsidePodiumGarden
+        ? THREE.MathUtils.clamp(1 - (camPos.y - 5.2) / 34, 0, 0.72)
+        : 0;
+      const forestBirdProximity = Math.max(bestMtnBirdProx, onMountainSlope * 0.9, gardenBirdFactor);
+
+      // 3) Community Podium & High-Floor Balcony Quiet Insulation Shield (隔绝市政车流噪音!)
+      const quietShield = balconyMode ? 0.1 : isInsidePodiumGarden ? 0.14 : 1.0;
+
+      // 4) Low-Altitude (<48m) Proximity (<88m) to Closest Moving Vehicle
+      let carProximity = 0;
+      let carPan = 0;
+      let closestCarId = '';
+      if (camPos.y < 52) {
+        const altFactor = THREE.MathUtils.clamp((52 - camPos.y) / 28, 0, 1);
+        let minCarDist = 88;
+        for (let i = 0; i < ROAD_FLEET_SPECS.length; i++) {
+          const v = ROAD_FLEET_SPECS[i];
+          evalVehicleWorldPos(v, t, tempPos);
+          const d = camPos.distanceTo(tempPos);
+          if (d < minCarDist) {
+            minCarDist = d;
+            closestCarId = v.id;
+            toTargetVec.subVectors(tempPos, camPos).normalize();
+            carPan = THREE.MathUtils.clamp(toTargetVec.dot(rightVec), -0.9, 0.9);
+          }
+        }
+        if (closestCarId) {
+          carProximity = THREE.MathUtils.clamp(1 - minCarDist / 88, 0, 1) * altFactor * quietShield;
+        }
+      }
+
+      // 5) Close-Up Proximity to 左炮台东站 6-Car Line 12 Departing Train
+      const metroState = evalMetroTrainWorldState(t, tempPos);
+      const metroDist = camPos.distanceTo(tempPos);
+      let metroProximity = 0;
+      let metroPan = 0;
+      if (metroDist < 125 && camPos.y < 60) {
+        metroProximity =
+          THREE.MathUtils.clamp(1 - metroDist / 125, 0, 1) *
+          THREE.MathUtils.clamp((60 - camPos.y) / 34, 0, 1) *
+          quietShield;
+        toTargetVec.subVectors(tempPos, camPos).normalize();
+        metroPan = THREE.MathUtils.clamp(toTargetVec.dot(rightVec), -0.9, 0.9);
+      }
+
+      // 6) Proximity to Chiwan Container Port Piers
+      const portDist = Math.hypot(camPos.x + 80, camPos.z - 395);
+      const portProximity =
+        camPos.y < 130 ? THREE.MathUtils.clamp(1 - portDist / 310, 0, 1) * quietShield : 0;
+
+      const breezeLevel = balconyMode
+        ? THREE.MathUtils.clamp(0.55 + camPos.y / 170, 0.58, 1.0)
+        : THREE.MathUtils.clamp(0.2 + camPos.y / 240 + seaWaveProximity * 0.25, 0.2, 0.92);
+
+      // Determine crisp active soundfield status badge for HUD
+      let zoneLabel = '高空全盘微风';
+      if (balconyMode) {
+        zoneLabel = bestGullProx > 0.18 ? '高区阳台 · 海风与远鸥' : '高区阳台 · 静谧海风';
+      } else if (metroProximity > 0.34 && metroState.speedFactor > 0.08) {
+        zoneLabel = '左炮台东站 · 12号线发车';
+      } else if (carProximity > 0.32) {
+        zoneLabel = '市政路近景 · 车流实况';
+      } else if (seaWaveProximity > 0.45 && bestGullProx > 0.15) {
+        zoneLabel = '近海拍岸浪 · 海鸥入画';
+      } else if (seaWaveProximity > 0.48) {
+        zoneLabel = '赤湾海岸 · 拍岸浪涌';
+      } else if (bestGullProx > 0.18) {
+        zoneLabel = '海鸥入画 · 海风伴浪';
+      } else if (forestBirdProximity > 0.42 && camPos.z < -75) {
+        zoneLabel = '赤湾山林 · 飞鸟啾鸣';
+      } else if (isInsidePodiumGarden && camPos.y < 38) {
+        zoneLabel = '内园静谧 · 林鸟微风';
+      } else if (portProximity > 0.38) {
+        zoneLabel = '赤湾港岸 · 港湾海风';
+      }
+
+      mountainSeaAudio.updateProximityFrame({
+        seaWaveProximity,
+        seaPan,
+        visibleGullProximity: bestGullProx,
+        gullPan: bestGullPan,
+        forestBirdProximity,
+        birdPan: bestBirdPan,
+        breezeLevel,
+        carProximity,
+        carPan,
+        closestCarId,
+        metroProximity,
+        metroSpeedFactor: metroState.speedFactor,
+        metroPan,
+        portProximity,
+        zoneLabel,
+      });
+
+      if (zoneLabel !== prevZoneLabelRef.current) {
+        prevZoneLabelRef.current = zoneLabel;
+        onSoundZoneChange?.(zoneLabel);
       }
     }
   });
@@ -237,7 +375,7 @@ interface CommunitySceneProps {
   cameraGoal: { position: [number, number, number]; target: [number, number, number]; key: number };
   onSelectUnit: (sel: UnitSelection) => void;
   onSelectFacility: (id: string) => void;
-  onSpatialAudioChange?: (hint: SpatialAudioHint) => void;
+  onSoundZoneChange?: (zoneLabel: string) => void;
 }
 
 export const CommunityScene: React.FC<CommunitySceneProps> = ({
@@ -252,7 +390,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
   cameraGoal,
   onSelectUnit,
   onSelectFacility,
-  onSpatialAudioChange,
+  onSoundZoneChange,
 }) => {
   const solar = useMemo(() => computeShenzhenSun(solarHour, season), [solarHour, season]);
 
@@ -488,7 +626,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         cameraGoal={cameraGoal}
         balconyMode={balconyMode}
         unitSelection={unitSelection}
-        onSpatialAudioChange={onSpatialAudioChange}
+        onSoundZoneChange={onSoundZoneChange}
       />
 
       <ArchVizBloomComposer

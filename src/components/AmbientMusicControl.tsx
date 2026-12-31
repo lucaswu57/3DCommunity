@@ -1,20 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronUp, Music, Volume2, VolumeX, Waves, Wind, X } from 'lucide-react';
+import { CarFront, ChevronUp, Music, Volume2, VolumeX, Waves, Wind, X } from 'lucide-react';
 import {
   mountainSeaAudio,
   MUSIC_STYLES,
   MusicStyleId,
-  SpatialAudioHint,
 } from '../audio/mountainSeaAudioEngine';
 
 interface AmbientMusicControlProps {
-  spatialHint: SpatialAudioHint;
+  activeZoneLabel: string;
 }
 
 const MUTE_PREF_KEY = 'xifu_3d_audio_muted';
 const STYLE_PREF_KEY = 'xifu_3d_audio_style';
+const TRAFFIC_PREF_KEY = 'xifu_3d_audio_traffic';
 
-export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ spatialHint }) => {
+export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ activeZoneLabel }) => {
   const [userMuted, setUserMuted] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(MUTE_PREF_KEY) === '1';
@@ -28,27 +28,30 @@ export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ spatia
       const saved = window.localStorage.getItem(STYLE_PREF_KEY) as MusicStyleId | null;
       if (saved && MUSIC_STYLES.some((s) => s.id === saved)) return saved;
     } catch {
-      // ignore storage restriction
+      // ignore
     }
     return 'coastal-piano';
+  });
+
+  const [trafficEnabled, setTrafficEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(TRAFFIC_PREF_KEY) !== '0';
+    } catch {
+      return true;
+    }
   });
 
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [panelOpen, setPanelOpen] = useState<boolean>(false);
   const [musicVolume, setMusicVolume] = useState<number>(36);
-  const [natureVolume, setNatureVolume] = useState<number>(48);
+  const [natureVolume, setNatureVolume] = useState<number>(54);
 
-  // Sync initial style & volumes into engine
   useEffect(() => {
     mountainSeaAudio.setStyle(styleId);
     mountainSeaAudio.setMusicVolume(musicVolume / 100);
     mountainSeaAudio.setNatureVolume(natureVolume / 100);
+    mountainSeaAudio.setTrafficEnabled(trafficEnabled);
   }, []);
-
-  // Stream live 3D camera spatial mix hints smoothly into Web Audio engine
-  useEffect(() => {
-    mountainSeaAudio.updateSpatialHint(spatialHint);
-  }, [spatialHint.seaPresence, spatialHint.mountainPresence, spatialHint.breezeAltitude]);
 
   // First-Interaction Gentle Fade-In (2.2s) unless user manually muted!
   useEffect(() => {
@@ -116,25 +119,27 @@ export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ spatia
     }
   };
 
+  const handleToggleTraffic = () => {
+    const next = !trafficEnabled;
+    setTrafficEnabled(next);
+    mountainSeaAudio.setTrafficEnabled(next);
+    try {
+      window.localStorage.setItem(TRAFFIC_PREF_KEY, next ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  };
+
   const activeStyle = MUSIC_STYLES.find((s) => s.id === styleId) || MUSIC_STYLES[0];
 
-  const spatialStatusText =
-    spatialHint.breezeAltitude > 0.72
-      ? '高区海风增强'
-      : spatialHint.seaPresence > 0.62
-      ? '赤湾海浪环绕'
-      : spatialHint.mountainPresence > 0.58
-      ? '山林微风鸟鸣'
-      : '海风伴浪混音';
-
   return (
-    <div className="ambient-audio-dock" aria-label="山海背景音乐与海风海浪声景控制">
+    <div className="ambient-audio-dock" aria-label="山海背景音乐与3D空间远近音效控制">
       {panelOpen && (
-        <section className="audio-studio-popover" aria-label="山海声景曲风与混音调节">
+        <section className="audio-studio-popover" aria-label="山海声景曲风与3D空间混音调节">
           <div className="audio-popover-head">
             <div className="audio-popover-title">
               <Waves size={15} strokeWidth={1.9} />
-              <span>山海 TOD 空间声景</span>
+              <span>山海 3D 远近空间声景</span>
             </div>
             <div className="audio-popover-actions">
               <button
@@ -154,6 +159,12 @@ export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ spatia
                 <X size={14} />
               </button>
             </div>
+          </div>
+
+          <div className="audio-zone-live-bar" role="status">
+            <span className="audio-zone-dot" aria-hidden="true" />
+            <span>镜头当前声场：</span>
+            <strong>{activeZoneLabel}</strong>
           </div>
 
           <div className="audio-style-list" role="radiogroup" aria-label="背景音乐类型选择">
@@ -182,7 +193,7 @@ export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ spatia
             <div className="audio-slider-row">
               <label htmlFor="nature-vol-range" className="audio-slider-label">
                 <Wind size={13} strokeWidth={1.8} />
-                <span>海风与海浪声（{spatialStatusText}）</span>
+                <span>自然山海声效（海浪/海鸥/山鸟）</span>
               </label>
               <span className="mono-num audio-slider-val">{natureVolume}%</span>
             </div>
@@ -210,7 +221,7 @@ export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ spatia
                 <label htmlFor="music-vol-range" className="audio-slider-label">
                   <Music size={13} strokeWidth={1.8} />
                   <span>
-                    {styleId === 'waves-only' ? '纯自然模式（无乐器旋律）' : '背景音乐旋律音量'}
+                    {styleId === 'waves-only' ? '纯实景原声（无乐器旋律）' : '背景音乐旋律音量'}
                   </span>
                 </label>
                 <span className="mono-num audio-slider-val">
@@ -233,18 +244,34 @@ export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ spatia
                 className="hud-range"
               />
             </div>
+
+            <div className="audio-traffic-toggle-row">
+              <span className="audio-slider-label">
+                <CarFront size={13.5} strokeWidth={1.8} />
+                <span>近景交通与港湾音（车声/鸣笛/地铁）</span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={trafficEnabled}
+                className={`audio-mini-switch ${trafficEnabled ? 'audio-mini-switch-on' : ''}`}
+                onClick={handleToggleTraffic}
+              >
+                {trafficEnabled ? '已开启' : '已关闭'}
+              </button>
+            </div>
           </div>
         </section>
       )}
 
-      {/* Compact Bottom-Left Floating Capsule (One-Click Mute + Expandable Style Picker) */}
+      {/* Compact Bottom-Left Floating Capsule */}
       <div className={`audio-float-capsule ${isPlaying ? 'audio-float-capsule-playing' : ''}`}>
         <button
           type="button"
           className="audio-mute-btn"
           onClick={handleTogglePlay}
-          aria-label={isPlaying ? '关闭背景音乐与海浪声' : '开启背景音乐与海浪声'}
-          title={isPlaying ? '点击静音关闭音乐' : '点击播放山海声景'}
+          aria-label={isPlaying ? '关闭背景音乐与空间音效' : '开启背景音乐与空间音效'}
+          title={isPlaying ? '点击静音关闭全部声音' : '点击播放山海空间声景'}
         >
           {isPlaying ? <Volume2 size={16} strokeWidth={1.9} /> : <VolumeX size={16} strokeWidth={1.9} />}
           <span className="audio-eq-bars" aria-hidden="true">
@@ -260,12 +287,16 @@ export const AmbientMusicControl: React.FC<AmbientMusicControlProps> = ({ spatia
           className="audio-expand-btn"
           onClick={() => setPanelOpen((v) => !v)}
           aria-expanded={panelOpen}
-          aria-label="展开或收起背景音乐曲风选择"
+          aria-label="展开或收起山海空间声景面板"
         >
           <span className="audio-capsule-copy">
             <span className="audio-capsule-title">{activeStyle.name}</span>
             <span className="audio-capsule-sub">
-              {isPlaying ? spatialStatusText : userMuted ? '音乐已关闭 · 点击切换' : '点击画面自动轻柔播放'}
+              {isPlaying
+                ? activeZoneLabel
+                : userMuted
+                ? '声音已关闭 · 点击切换'
+                : '点击画面唤醒 3D 远近声景'}
             </span>
           </span>
           <ChevronUp
