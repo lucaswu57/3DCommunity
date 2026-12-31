@@ -940,6 +940,289 @@ select:focus-visible {
   text-align: center;
 }
 
+/* ================= Bottom-Left Mountain-Sea Ambient Music & Waves Studio ================= */
+.ambient-audio-dock {
+  position: absolute;
+  left: 485px;
+  bottom: 80px;
+  z-index: 47;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.audio-float-capsule {
+  display: inline-flex;
+  align-items: stretch;
+  height: 58px;
+  border-radius: 13px;
+  background: rgba(13, 21, 30, 0.88);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+  transition: border-color 160ms ease-out, transform 160ms ease-out;
+}
+
+.audio-float-capsule:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.audio-float-capsule-playing {
+  border-color: rgba(223, 185, 122, 0.52);
+}
+
+.audio-mute-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(223, 185, 122, 0.1);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+.audio-float-capsule-playing .audio-mute-btn {
+  background: rgba(223, 185, 122, 0.18);
+  color: #fce6c0;
+}
+
+.audio-mute-btn:hover {
+  background: rgba(223, 185, 122, 0.28);
+  color: #fff8ea;
+}
+
+.audio-eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.audio-eq-bars i {
+  display: block;
+  width: 2.5px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-muted);
+  transition: height 180ms ease-out, background-color 180ms ease-out;
+}
+
+.audio-float-capsule-playing .audio-eq-bars i {
+  background: var(--accent-champagne);
+  animation: eqPulse 1.15s ease-in-out infinite;
+}
+
+.audio-float-capsule-playing .audio-eq-bars i:nth-child(2) {
+  animation-delay: 0.22s;
+}
+.audio-float-capsule-playing .audio-eq-bars i:nth-child(3) {
+  animation-delay: 0.45s;
+}
+.audio-float-capsule-playing .audio-eq-bars i:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+@keyframes eqPulse {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 14px;
+  }
+}
+
+.audio-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.audio-capsule-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.audio-capsule-title {
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: #fce6c0;
+  white-space: nowrap;
+}
+
+.audio-capsule-sub {
+  font-size: 0.69rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.audio-chevron {
+  color: var(--accent-champagne);
+  flex-shrink: 0;
+  transition: transform 180ms ease-out;
+}
+
+.audio-chevron-open {
+  transform: rotate(180deg);
+}
+
+.audio-studio-popover {
+  width: min(338px, 90vw);
+  margin-bottom: 10px;
+  padding: 14px;
+  border-radius: 15px;
+  background: rgba(14, 23, 34, 0.96);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.audio-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audio-popover-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--accent-champagne);
+}
+
+.audio-popover-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.audio-power-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.audio-power-chip-on {
+  border-color: rgba(70, 184, 156, 0.55);
+  background: rgba(70, 184, 156, 0.18);
+  color: #c2f7e8;
+}
+
+.audio-style-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.audio-style-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(21, 33, 47, 0.75);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.audio-style-card:hover {
+  border-color: var(--border-hairline);
+  background: rgba(29, 44, 62, 0.92);
+}
+
+.audio-style-card-active {
+  border-color: var(--border-strong);
+  background: rgba(223, 185, 122, 0.17);
+}
+
+.audio-style-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.audio-style-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fce6c0;
+}
+
+.audio-style-tag {
+  font-size: 0.69rem;
+  color: var(--accent-champagne);
+  white-space: nowrap;
+}
+
+.audio-style-desc {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.42;
+  color: var(--text-secondary);
+}
+
+.audio-sliders-box {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(10, 17, 25, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.audio-slider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.audio-slider-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.audio-slider-val {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--accent-champagne);
+}
+
+.audio-slider-disabled {
+  opacity: 0.45;
+}
+
 /* ================= Bottom Solar & Night Lighting Bar ================= */
 .hud-bottom-bar {
   position: absolute;
@@ -1716,6 +1999,18 @@ select:focus-visible {
   .wechat-oa-float-card {
     left: 12px;
     bottom: 76px;
+  }
+  .ambient-audio-dock {
+    left: 222px;
+    bottom: 76px;
+  }
+  .audio-studio-popover {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 142px;
+    width: auto;
+    margin-bottom: 0;
   }
   .preset-bar {
     display: none;

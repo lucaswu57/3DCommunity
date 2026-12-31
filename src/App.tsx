@@ -35,6 +35,8 @@ import { UnitSelection } from './three/ResidentialTower';
 import { FloorPlanDiagram } from './components/FloorPlanDiagram';
 import { PilotisZoneDiagram } from './components/PilotisZoneDiagram';
 import { PhotoUploadModal } from './components/PhotoUploadModal';
+import { AmbientMusicControl } from './components/AmbientMusicControl';
+import { SpatialAudioHint } from './audio/mountainSeaAudioEngine';
 
 const REFERENCE_ARCHIVES = [
   {
@@ -194,6 +196,11 @@ export const App: React.FC = () => {
     todayVisitors: number;
     totalVisitors: number;
   } | null>(null);
+  const [spatialAudioHint, setSpatialAudioHint] = useState<SpatialAudioHint>({
+    seaPresence: 0.65,
+    mountainPresence: 0.35,
+    breezeAltitude: 0.45,
+  });
   const [lightboxDoc, setLightboxDoc] = useState<{
     src: string;
     title: string;
@@ -360,6 +367,7 @@ export const App: React.FC = () => {
           cameraGoal={cameraGoal}
           onSelectUnit={(sel) => handleSelectUnit(sel, false)}
           onSelectFacility={handleSelectFacility}
+          onSpatialAudioChange={setSpatialAudioHint}
         />
       </main>
 
@@ -954,6 +962,9 @@ export const App: React.FC = () => {
           <span className="wechat-oa-sub">点击放大 · 获取实景进展</span>
         </span>
       </button>
+
+      {/* Bottom-Left 3D Stage Floating Mountain-Sea Ambient Music & Sea Breeze Soundscape Studio */}
+      <AmbientMusicControl spatialHint={spatialAudioHint} />
 
       {/* Bottom Solar Trajectory & Day/Night Lighting Control Dock */}
       <footer className="hud-bottom-bar" aria-label="真实日照与昼夜亮化控制">

@@ -20,6 +20,7 @@ import {
   SeasonKey,
   SolarInfo,
 } from './solarAndTerrain';
+import { SpatialAudioHint } from '../audio/mountainSeaAudioEngine';
 
 export { computeShenzhenSun };
 export type { SeasonKey, SolarInfo };
@@ -28,15 +29,28 @@ interface CameraRigProps {
   cameraGoal: { position: [number, number, number]; target: [number, number, number]; key: number };
   balconyMode: boolean;
   unitSelection: UnitSelection | null;
+  onSpatialAudioChange?: (hint: SpatialAudioHint) => void;
 }
 
-const CameraRig: React.FC<CameraRigProps> = ({ cameraGoal, balconyMode, unitSelection }) => {
+const CameraRig: React.FC<CameraRigProps> = ({
+  cameraGoal,
+  balconyMode,
+  unitSelection,
+  onSpatialAudioChange,
+}) => {
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const { camera, gl } = useThree();
   const desiredPos = useRef(new THREE.Vector3(...cameraGoal.position));
   const desiredTarget = useRef(new THREE.Vector3(...cameraGoal.target));
   const animating = useRef(false);
   const prevBalconyRef = useRef(false);
+  const audioSampleTimerRef = useRef(0);
+  const lastAudioHintRef = useRef<SpatialAudioHint>({
+    seaPresence: 0.65,
+    mountainPresence: 0.35,
+    breezeAltitude: 0.45,
+  });
+  const lookVec = useMemo(() => new THREE.Vector3(), []);
 
   // 1) Normal Preset Flight: ONLY runs when cameraGoal.key increments or when exiting balconyMode!
   //    Selecting units or dragging/releasing NEVER triggers camera snap-back!
@@ -144,6 +158,49 @@ const CameraRig: React.FC<CameraRigProps> = ({ cameraGoal, balconyMode, unitSele
         controlsRef.current.update();
       }
     }
+
+    // Throttled 3D Spatial Audio Telemetry (~2.5 Hz, emits ONLY on meaningful viewpoint shift)
+    if (onSpatialAudioChange) {
+      audioSampleTimerRef.current += delta;
+      if (audioSampleTimerRef.current >= 0.4) {
+        audioSampleTimerRef.current = 0;
+        lookVec.subVectors(controlsRef.current.target, camera.position).normalize();
+
+        const seaLook = THREE.MathUtils.clamp((lookVec.z + 0.15) * 0.85, 0, 1);
+        const seaPos = THREE.MathUtils.clamp((camera.position.z + 60) / 360, 0, 1);
+        const seaPresence = Number(
+          THREE.MathUtils.clamp(
+            balconyMode ? 0.55 + seaLook * 0.45 : seaLook * 0.55 + seaPos * 0.45,
+            0.18,
+            1.0
+          ).toFixed(2)
+        );
+
+        const mtnLook = THREE.MathUtils.clamp((-lookVec.z - 0.1) * 0.85, 0, 1);
+        const mtnPos = THREE.MathUtils.clamp((-camera.position.z + 40) / 280, 0, 1);
+        const mountainPresence = Number(
+          THREE.MathUtils.clamp(mtnLook * 0.5 + mtnPos * 0.5, 0.12, 1.0).toFixed(2)
+        );
+
+        const breezeAltitude = Number(
+          (balconyMode
+            ? THREE.MathUtils.clamp(0.55 + camera.position.y / 180, 0.6, 1.0)
+            : THREE.MathUtils.clamp(camera.position.y / 210, 0.22, 0.88)
+          ).toFixed(2)
+        );
+
+        const prev = lastAudioHintRef.current;
+        if (
+          Math.abs(prev.seaPresence - seaPresence) >= 0.08 ||
+          Math.abs(prev.mountainPresence - mountainPresence) >= 0.08 ||
+          Math.abs(prev.breezeAltitude - breezeAltitude) >= 0.08
+        ) {
+          const next = { seaPresence, mountainPresence, breezeAltitude };
+          lastAudioHintRef.current = next;
+          onSpatialAudioChange(next);
+        }
+      }
+    }
   });
 
   return (
@@ -180,6 +237,7 @@ interface CommunitySceneProps {
   cameraGoal: { position: [number, number, number]; target: [number, number, number]; key: number };
   onSelectUnit: (sel: UnitSelection) => void;
   onSelectFacility: (id: string) => void;
+  onSpatialAudioChange?: (hint: SpatialAudioHint) => void;
 }
 
 export const CommunityScene: React.FC<CommunitySceneProps> = ({
@@ -194,6 +252,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
   cameraGoal,
   onSelectUnit,
   onSelectFacility,
+  onSpatialAudioChange,
 }) => {
   const solar = useMemo(() => computeShenzhenSun(solarHour, season), [solarHour, season]);
 
@@ -429,6 +488,7 @@ export const CommunityScene: React.FC<CommunitySceneProps> = ({
         cameraGoal={cameraGoal}
         balconyMode={balconyMode}
         unitSelection={unitSelection}
+        onSpatialAudioChange={onSpatialAudioChange}
       />
 
       <ArchVizBloomComposer
