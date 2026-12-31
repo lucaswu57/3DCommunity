@@ -1555,8 +1555,8 @@ export const COMMUNITY_FACILITIES: FacilityPOI[] = [
     name: '蛇口育才教育集团 · 育才求真学校',
     category: 'education',
     categoryLabel: '75班公办九年一贯制（2026.9已开学）',
-    position: [306, 10, 32],
-    cameraOffset: [366, 32, 104],
+    position: [295, 15.2, 30],
+    cameraOffset: [374, 38, 106],
     summary:
       '深铁交付规模最大的 TOD 轨道配建学校（占地约 3.5 万㎡，总建面约 9.2 万㎡，规划 75 个教学班，已于 2026 年 9 月正式开学）：礼仪红砖东正门位于归航路西侧（正对 D 地块商品房），南邻左炮台东站 B 出口。',
     metrics: [
@@ -1656,8 +1656,8 @@ export const CAMERA_PRESETS: CameraPreset[] = [
   {
     id: 'yucai-school',
     label: '育才求真学校',
-    position: [366, 32, 104],
-    target: [306, 10, 32],
+    position: [374, 38, 106],
+    target: [295, 15.2, 30],
   },
   {
     id: 'sunset-harbor',

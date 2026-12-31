@@ -11,11 +11,11 @@ import {
   getYucaiGateSignTexture,
   getYucaiRedBrickGridTexture,
 } from './proceduralTextures';
-import { FacilityPOI } from '../data/communityData';
+import { FacilityPOI, PODIUM_ELEVATION } from '../data/communityData';
 import { ChiwanSportsPark } from './ChiwanSportsPark';
 import { LivingOceanWater } from './LivingOceanWater';
 import { RealisticTrafficMetroAndBirds } from './RealisticTrafficMetroAndBirds';
-import { sampleChiwanMountainHeight } from './solarAndTerrain';
+import { sampleChiwanMountainHeight, sampleGuihangRoadSlope } from './solarAndTerrain';
 
 interface ChiwanEnvironmentProps {
   sunPos: [number, number, number];
@@ -170,6 +170,76 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
     hkGeo.computeVertexNormals();
 
     return { mountainGeo: geo, treeMatrices: matrices, zuopaotaiGeo: zpGeo, hkRidgeGeo: hkGeo };
+  }, []);
+
+  // Build C-Plot (+5.2m Raised School Podium flush with Kindergarten/Plot A!) & Sloped 归航路 (南低北高实体坡道!)
+  const { schoolPodiumGeo, guihangSlopeRoadGeo, guihangEmbankmentGeo } = useMemo(() => {
+    // 1) Raised +5.17m School Parcel Podium seamlessly adjoining Plot A eastern & SE boundary (zero road gap, flush south wall!)
+    const sPts: [number, number][] = [
+      [140.0, -96.0],
+      [108.0, -68.0],
+      [101.0, -36.8],
+      [108.0, -18.4],
+      [117.0, 0.8],
+      [127.0, 26.0],
+      [135.0, 52.8],
+      [131.0, 81.5],
+      [106.5, 95.0],
+      [148.0, 96.0],
+      [230.0, 84.0],
+      [304.0, 72.0],
+      [321.5, 66.0],
+      [318.8, 31.0],
+      [313.8, -25.0],
+      [307.5, -88.0],
+      [225.0, -94.0],
+    ];
+    const sShape = new THREE.Shape();
+    sPts.forEach(([px, pz], idx) => {
+      if (idx === 0) sShape.moveTo(px, -pz);
+      else sShape.lineTo(px, -pz);
+    });
+    sShape.closePath();
+
+    const spGeo = new THREE.ExtrudeGeometry(sShape, {
+      depth: PODIUM_ELEVATION - 0.03,
+      bevelEnabled: true,
+      bevelThickness: 0.22,
+      bevelSize: 0.22,
+      bevelSegments: 2,
+    });
+    spGeo.rotateX(-Math.PI / 2);
+    spGeo.translate(0, -0.22, 0); // Top surface sits strictly at y = +5.17m (flush with +5.20m Kindergarten/Plot A, zero z-fighting!)
+
+    // 2) Sloped 归航路 Asphalt Surface (s ∈ [-91.5, +91.5]: South s=+91.5 y=+0.28m -> North s=-91.5 y=+5.72m!)
+    const rGeo = new THREE.PlaneGeometry(183, 16, 48, 1);
+    rGeo.rotateX(-Math.PI / 2);
+    const rPos = rGeo.attributes.position;
+    for (let i = 0; i < rPos.count; i++) {
+      const sx = rPos.getX(i);
+      rPos.setY(i, sampleGuihangRoadSlope(sx).y + 0.02);
+    }
+    rGeo.computeVertexNormals();
+
+    // 3) Solid Stone/Concrete Road Embankment & Dual Sidewalks under Sloped 归航路 (zero floating gap!)
+    const eGeo = new THREE.BoxGeometry(183, 1, 19.8, 48, 1, 1);
+    const ePos = eGeo.attributes.position;
+    for (let i = 0; i < ePos.count; i++) {
+      const sx = ePos.getX(i);
+      const vy = ePos.getY(i);
+      if (vy > 0) {
+        ePos.setY(i, sampleGuihangRoadSlope(sx).y - 0.02);
+      } else {
+        ePos.setY(i, -0.35);
+      }
+    }
+    eGeo.computeVertexNormals();
+
+    return {
+      schoolPodiumGeo: spGeo,
+      guihangSlopeRoadGeo: rGeo,
+      guihangEmbankmentGeo: eGeo,
+    };
   }, []);
 
   const forestRef = useRef<THREE.InstancedMesh>(null);
@@ -648,16 +718,24 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
 
-        <mesh rotation={[-Math.PI / 2, 0, -1.18]} position={[136, 0.26, -12]} receiveShadow>
-          <planeGeometry args={[250, 13.5]} />
-          <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
-        </mesh>
-
-        {/* 归航路 (Guihang Road — connects flush into Sports Park ⑤ Entrance Plaza z=-92, Plan C!) */}
-        <mesh rotation={[-Math.PI / 2, 0, -1.46]} position={[326, 0.29, 4]} receiveShadow>
-          <planeGeometry args={[224, 16]} />
-          <meshStandardMaterial map={roadTexBranch} roughness={0.82} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
-        </mesh>
+        {/* 归航路 (Guihang Road — 南低北高实体坡道! South Chiwan Rd y=+0.28m climbing smoothly North into Sports Park ⑤ Entrance Plaza y=+5.72m!) */}
+        <group position={[326.9, 0, 3.0]} rotation={[0, -1.4602, 0]}>
+          <mesh geometry={guihangEmbankmentGeo} receiveShadow castShadow>
+            <meshStandardMaterial
+              color={isNight ? '#303842' : '#c9d0d8'}
+              roughness={0.78}
+            />
+          </mesh>
+          <mesh geometry={guihangSlopeRoadGeo} receiveShadow>
+            <meshStandardMaterial
+              map={roadTexBranch}
+              roughness={0.82}
+              polygonOffset
+              polygonOffsetFactor={-2}
+              polygonOffsetUnits={-2}
+            />
+          </mesh>
+        </group>
 
         {/* 福佑路 (Fuyou Road — terminates cleanly at Wenzhong Rd T-intersection) */}
         <mesh rotation={[-Math.PI / 2, 0, -1.42]} position={[506, 0.27, -18]} receiveShadow>
@@ -724,13 +802,17 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           </mesh>
         </group>
 
-        {/* B 出口 (育才求真学校东正门正南方 · 紧贴归航路西侧人行道，与教学楼留出舒适集散广场!) */}
-        <group position={[320, 0, 77]} rotation={[0, -1.46, 0]}>
-          <mesh position={[0, 2.3, 0]} castShadow>
-            <boxGeometry args={[13.5, 4.6, 7.2]} />
+        {/* B 出口 (育才求真学校东正门南侧低区坡脚 · 紧贴归航路西侧人行道!) */}
+        <group position={[322, 0, 79]} rotation={[0, -1.46, 0]}>
+          <mesh position={[0, 0.6, 0]} receiveShadow>
+            <boxGeometry args={[15.8, 1.2, 9.2]} />
+            <meshStandardMaterial color={isNight ? '#343c45' : '#cfd5dc'} roughness={0.72} />
+          </mesh>
+          <mesh position={[0, 3.3, 0]} castShadow>
+            <boxGeometry args={[13.5, 4.4, 7.2]} />
             <meshPhysicalMaterial color="#3a7568" transparent opacity={0.85} roughness={0.14} />
           </mesh>
-          <mesh position={[0, 4.8, 0]}>
+          <mesh position={[0, 5.7, 0]}>
             <boxGeometry args={[15.6, 0.5, 8.8]} />
             <meshStandardMaterial
               color="#262e38"
@@ -779,7 +861,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         onSelectFacility={onSelectFacility}
       />
 
-      {/* ================= 深圳市蛇口育才教育集团 · 育才求真学校 (Photos 06, 10, 11, 12 实景深度重建!) ================= */}
+      {/* ================= 深圳市蛇口育才教育集团 · 育才求真学校（全地块抬升至 +5.2m 台地，与幼儿园/A地块完全齐平无缝衔接！） ================= */}
       <group
         name="yucai-qiuzhen-school"
         onClick={(e) => {
@@ -788,8 +870,24 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           onSelectFacility('c-plot-school');
         }}
       >
-        {/* Standard Blue Track & Striped Green Soccer Pitch */}
-        <group position={[184, 0.35, 2]} rotation={[0, 0.22, 0]}>
+        {/* Solid +5.17m Raised C-Plot School Podium Base & Retaining Walls (flush with Kindergarten & Plot A!) */}
+        <mesh geometry={schoolPodiumGeo} receiveShadow castShadow>
+          <meshStandardMaterial
+            color={isNight ? '#3c4550' : '#d6dce2'}
+            roughness={0.74}
+          />
+        </mesh>
+
+        {/* Elevated School Campus Content Group at y = PODIUM_ELEVATION (+5.20m) */}
+        <group position={[0, PODIUM_ELEVATION, 0]}>
+          {/* Grounded Stone Entrance Steps inside West Sidewalk (x=318.5, strictly west of 归航路 asphalt lanes!) */}
+          <mesh position={[318.2, -0.55, 31.5]} rotation={[0, 0.11, 0]} receiveShadow>
+            <boxGeometry args={[3.4, 1.15, 30]} />
+            <meshStandardMaterial color={isNight ? '#46423e' : '#d5ccc3'} roughness={0.65} />
+          </mesh>
+
+          {/* Standard Blue Track & Striped Green Soccer Pitch */}
+          <group position={[184, 0.08, 2]} rotation={[0, 0.22, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={[86, 168]} />
             <meshStandardMaterial map={pitchTex} roughness={0.76} />
@@ -810,9 +908,9 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           ))}
         </group>
 
-        {/* Two Two-Tone Blue Basketball Courts + Tall White Ball-Stop Fence (Photo 01 & Photo 06!) */}
+        {/* Two Two-Tone Blue Basketball Courts + Tall White Ball-Stop Fence (Flush with Kindergarten at +5.2m!) */}
         {[38, 69].map((bz, bi) => (
-          <group key={bi} position={[146, 0.42, bz]} rotation={[0, 0.28, 0]}>
+          <group key={bi} position={[146, 0.12, bz]} rotation={[0, 0.28, 0]}>
             <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
               <planeGeometry args={[19, 30]} />
               <meshStandardMaterial color="#2762a6" roughness={0.72} />
@@ -842,7 +940,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
         ))}
 
         {/* Undulating Red-Brick Micro-Mound Courtyard + Circular Emerald Turf Island (exact match to Photo 10!) */}
-        <group position={[232, 0.4, 22]} rotation={[0, 0.16, 0]}>
+        <group position={[232, 0.12, 22]} rotation={[0, 0.16, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
             <planeGeometry args={[38, 66]} />
             <meshStandardMaterial color={isNight ? '#523029' : '#c97c6b'} roughness={0.74} />
@@ -957,10 +1055,10 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
             </group>
           </group>
 
-          {/* Ceremonial Red-Brick & Silver-Frame Main School Gate on EAST Side facing Guihang Rd & D-Plot Residential Towers (100% Unobstructed Full Sign!) */}
-          <group position={[47, 0, 24]} rotation={[0, Math.PI / 2, 0]}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.28, 6.5]} receiveShadow>
-              <planeGeometry args={[36, 13]} />
+          {/* Ceremonial Red-Brick & Silver-Frame Main School Gate on EAST Side facing Sloped Guihang Rd (Zero Overhang onto Road!) */}
+          <group position={[41.8, 0, 24]} rotation={[0, Math.PI / 2, 0]}>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.12, 2.2]} receiveShadow>
+              <planeGeometry args={[30, 4.4]} />
               <meshStandardMaterial color={isNight ? '#4c4642' : '#d8cfc6'} roughness={0.62} />
             </mesh>
             <mesh position={[0, 3.8, 0]} castShadow receiveShadow>
@@ -984,6 +1082,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               </group>
             ))}
           </group>
+        </group>
         </group>
       </group>
 
@@ -1101,7 +1200,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               12号线左炮台东站 · A出口
             </button>
           </Html>
-          <Html position={[320, 11, 77]} center zIndexRange={[8, 0]}>
+          <Html position={[322, 11.8, 79]} center zIndexRange={[8, 0]}>
             <button
               type="button"
               className="scene-landmark-tag scene-landmark-metro"
@@ -1119,7 +1218,7 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
               左炮台东站 · C出口 (商业广场)
             </button>
           </Html>
-          <Html position={[252, 32, 14]} center zIndexRange={[8, 0]}>
+          <Html position={[252, 37.2, 14]} center zIndexRange={[8, 0]}>
             <button
               type="button"
               className="scene-landmark-tag"
@@ -1140,10 +1239,10 @@ export const ChiwanEnvironment: React.FC<ChiwanEnvironmentProps> = ({
           <Html position={[215, 3, 116]} center zIndexRange={[8, 0]}>
             <div className="scene-road-label">文忠路</div>
           </Html>
-          <Html position={[330, 3, 32]} center zIndexRange={[8, 0]}>
-            <div className="scene-road-label">归航路</div>
+          <Html position={[330, 7.6, 28]} center zIndexRange={[8, 0]}>
+            <div className="scene-road-label">归航路 (南低北高坡道)</div>
           </Html>
-          <Html position={[318, 13, 36]} center zIndexRange={[8, 0]}>
+          <Html position={[318, 18.2, 35]} center zIndexRange={[8, 0]}>
             <div className="scene-context-chip">育才求真学校 · 东正门 (归航路)</div>
           </Html>
           <Html position={[635, 5, 105]} center zIndexRange={[8, 0]}>

@@ -22,6 +22,28 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
+ * Longitudinal elevation & slope profile for 归航路 (Guihang Road — 南低北高实体坡道):
+ * Local s ∈ [-91.5, +91.5] inside group position [326.9, 0, 3.0], rotation [0, -1.4602, 0]:
+ * - s = +91.5 (South end at 赤湾路 junction, z ≈ +94): y = +0.28m (flush with Chiwan Rd!)
+ * - s = +28.0 (Middle section at 育才求真学校东正门, z ≈ +31): y ≈ +4.25m (gentle forecourt steps to +5.20m gate!)
+ * - s = -91.5 (North end at 赤湾运动公园 ⑤ 入口广场, z ≈ -88): y = +5.72m (flush with Sports Park plaza!)
+ */
+export const GUIHANG_HALF_LEN = 91.5;
+
+export function sampleGuihangRoadSlope(s: number): { y: number; slopeDyDs: number } {
+  const clampedS = Math.max(-GUIHANG_HALF_LEN, Math.min(GUIHANG_HALF_LEN, s));
+  const totalLen = GUIHANG_HALF_LEN * 2; // 183m
+  // u = 0 at South (s = +91.5) -> u = 1 at North (s = -91.5)
+  const u = (GUIHANG_HALF_LEN - clampedS) / totalLen;
+  const exp = 3.0;
+  const oneMinusU = Math.max(0, 1 - u);
+  const y = 0.28 + 5.44 * (1 - Math.pow(oneMinusU, exp));
+  // dy/ds = (dy/du) * (du/ds) where dy/du = 5.44 * exp * (1-u)^(exp-1) and du/ds = -1 / totalLen
+  const slopeDyDs = -(5.44 * exp * Math.pow(oneMinusU, exp - 1)) / totalLen;
+  return { y, slopeDyDs };
+}
+
+/**
  * Shared terrain height function for Chiwan Mountain & Western Thin Spur (薄片山):
  * - Realistic height proportions: immediate west foothill (薄片山余脉 behind Units 6/7/8) is ~30–46m
  *   (approx 1/3 of the 115m 35F towers!), and the northern main Wen Tianxiang / Chiwan peak is ~104m.

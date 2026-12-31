@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
-import { sampleChiwanMountainHeight } from './solarAndTerrain';
+import { sampleChiwanMountainHeight, sampleGuihangRoadSlope } from './solarAndTerrain';
 
 interface RealisticTrafficMetroAndBirdsProps {
   isNight: boolean;
@@ -16,7 +16,7 @@ type VehicleModelKind = 'han-ev' | 'aito-m9' | 'model-y' | 'sz-taxi' | 'sz-bus' 
 
 interface VehicleSpawnSpec {
   id: string;
-  corridor: 'chiwan' | 'guihang' | 'xinghai' | 'wenzhong';
+  corridor: 'chiwan' | 'guihang' | 'xinghai';
   kind: VehicleModelKind;
   laneZ: number; // +Z = right-hand lane for +X travel; -Z = right-hand lane for -X travel
   dir: 1 | -1;
@@ -725,15 +725,11 @@ export const RealisticTrafficMetroAndBirds: React.FC<RealisticTrafficMetroAndBir
       { id: 'cw-w5', corridor: 'chiwan', kind: 'han-ev', laneZ: -3.4, dir: -1, speed: 15.9, phaseOffset: 1060, span: 1520, bodyColor: '#e3e8ef' },
       { id: 'cw-w6', corridor: 'chiwan', kind: 'sz-bus', laneZ: -7.4, dir: -1, speed: 11.6, phaseOffset: 1310, span: 1520, bodyColor: '#1e64b8' },
 
-      // === 归航路 (Guihang Road — between Yucai School East Gate & D-Plot) ===
-      { id: 'gh-1', corridor: 'guihang', kind: 'aito-m9', laneZ: 3.5, dir: 1, speed: 9.8, phaseOffset: 20, span: 196, bodyColor: '#b5a590', roofColor: '#eef2f6' },
-      { id: 'gh-2', corridor: 'guihang', kind: 'sz-taxi', laneZ: 3.5, dir: 1, speed: 9.5, phaseOffset: 120, span: 196, bodyColor: '#1d70c9' },
-      { id: 'gh-3', corridor: 'guihang', kind: 'model-y', laneZ: -3.5, dir: -1, speed: 10.2, phaseOffset: 65, span: 196, bodyColor: '#f2f5f9' },
-      { id: 'gh-4', corridor: 'guihang', kind: 'han-ev', laneZ: -3.5, dir: -1, speed: 9.6, phaseOffset: 160, span: 196, bodyColor: '#9e242b' },
-
-      // === 文忠路 (Wenzhong Road — between Plot A & Yucai School Field) ===
-      { id: 'wz-1', corridor: 'wenzhong', kind: 'model-y', laneZ: 3.1, dir: 1, speed: 9.2, phaseOffset: 35, span: 215, bodyColor: '#e8edf3' },
-      { id: 'wz-2', corridor: 'wenzhong', kind: 'sz-taxi', laneZ: -3.1, dir: -1, speed: 9.0, phaseOffset: 145, span: 215, bodyColor: '#1d70c9' },
+      // === 归航路 (Guihang Road — 南低北高坡道 between Yucai School East Gate & D-Plot, span 183m) ===
+      { id: 'gh-1', corridor: 'guihang', kind: 'aito-m9', laneZ: 3.5, dir: 1, speed: 9.4, phaseOffset: 18, span: 183, bodyColor: '#b5a590', roofColor: '#eef2f6' },
+      { id: 'gh-2', corridor: 'guihang', kind: 'sz-taxi', laneZ: 3.5, dir: 1, speed: 9.2, phaseOffset: 108, span: 183, bodyColor: '#1d70c9' },
+      { id: 'gh-3', corridor: 'guihang', kind: 'model-y', laneZ: -3.5, dir: -1, speed: 9.8, phaseOffset: 56, span: 183, bodyColor: '#f2f5f9' },
+      { id: 'gh-4', corridor: 'guihang', kind: 'han-ev', laneZ: -3.5, dir: -1, speed: 9.3, phaseOffset: 146, span: 183, bodyColor: '#9e242b' },
 
       // === 兴海大道 (Xinghai Avenue — Eastern Arterial Corridor) ===
       { id: 'xh-1', corridor: 'xinghai', kind: 'han-ev', laneZ: 4.2, dir: 1, speed: 15.2, phaseOffset: 80, span: 680, bodyColor: '#dfe5ed' },
@@ -838,14 +834,21 @@ export const RealisticTrafficMetroAndBirds: React.FC<RealisticTrafficMetroAndBir
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
 
-    // Animate Road Vehicles + Wheel Rolling Rotation
+    // Animate Road Vehicles + Wheel Rolling Rotation (+ 3D Slope Pitch on 归航路!)
     fleet.forEach((v, idx) => {
       const grp = vehicleGroupRefs.current[idx];
       if (!grp) return;
       const dist = (v.phaseOffset + t * v.speed) % v.span;
       const halfSpan = v.span / 2;
       const localX = v.dir === 1 ? -halfSpan + dist : halfSpan - dist;
-      grp.position.set(localX, 0, v.laneZ);
+
+      if (v.corridor === 'guihang') {
+        const { y, slopeDyDs } = sampleGuihangRoadSlope(localX);
+        grp.position.set(localX, y + 0.02, v.laneZ);
+        grp.rotation.set(0, 0, Math.atan(slopeDyDs));
+      } else {
+        grp.position.set(localX, 0, v.laneZ);
+      }
 
       const wheelAngle = -(dist / 0.36);
       const wheels = vehicleWheelRefs.current[idx]?.current;
@@ -922,30 +925,10 @@ export const RealisticTrafficMetroAndBirds: React.FC<RealisticTrafficMetroAndBir
         )}
       </group>
 
-      {/* 归航路车流（育才求真学校东正门前） */}
-      <group position={[326, 0.31, 4]} rotation={[0, -1.46, 0]}>
+      {/* 归航路南低北高坡道车流（育才求真学校东正门前） */}
+      <group position={[326.9, 0, 3.0]} rotation={[0, -1.4602, 0]}>
         {fleet.map((v, idx) =>
           v.corridor === 'guihang' ? (
-            <group
-              key={v.id}
-              ref={(el) => {
-                vehicleGroupRefs.current[idx] = el;
-              }}
-            >
-              <RealisticVehicleMesh
-                spec={v}
-                lampFactor={lampFactor}
-                wheelRefs={vehicleWheelRefs.current[idx]}
-              />
-            </group>
-          ) : null
-        )}
-      </group>
-
-      {/* 文忠路车流 */}
-      <group position={[136, 0.28, -12]} rotation={[0, -1.18, 0]}>
-        {fleet.map((v, idx) =>
-          v.corridor === 'wenzhong' ? (
             <group
               key={v.id}
               ref={(el) => {
